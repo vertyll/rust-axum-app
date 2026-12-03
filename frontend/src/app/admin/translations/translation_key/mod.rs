@@ -5,7 +5,7 @@ use topcoat::Result;
 use topcoat::context::Cx;
 use topcoat::router::content::Form;
 use topcoat::router::error::not_found;
-use topcoat::router::{href, module_param, page, path_param, route};
+use topcoat::router::{href, module_param, page, route};
 use topcoat::view::{View, attributes, component, view};
 
 use super::api::{self as catalog, TextChanges, Translation};
@@ -29,7 +29,7 @@ module_param!(pub translation_key);
 pub(crate) async fn translation(cx: &Cx) -> Result<impl View> {
     let current = require_permission(cx, Permission::TranslationsView).await?;
     let texts = texts(cx).await?;
-    let key = path_param::<TranslationKey>(cx).to_owned();
+    let key = translation_key(cx).to_owned();
     let message = catalog::list(
         cx,
         &key,
@@ -64,7 +64,7 @@ pub(crate) async fn translation(cx: &Cx) -> Result<impl View> {
                 <form
                     id="translation"
                     method="post"
-                    action=(href!(update_translation, TranslationKey(key.clone())))
+                    action=(href!(update_translation, translation_key: &key))
                 >
                     <fieldset disabled=(!may_edit)>
                         field_group(
@@ -93,10 +93,7 @@ pub(crate) async fn translation(cx: &Cx) -> Result<impl View> {
                     if message.customized {
                         <form
                             method="post"
-                            action=(href!(
-                                reset::reset_translation,
-                                TranslationKey(key.clone()),
-                            ))
+                            action=(href!(reset::reset_translation, translation_key: &key))
                         >
                             button(
                                 variant: ButtonVariant::Outline,
@@ -153,8 +150,8 @@ struct MessageForm {
 #[route(POST)]
 pub(crate) async fn update_translation(cx: &Cx, Form(form): Form<MessageForm>) -> Result<()> {
     require_permission(cx, Permission::TranslationsEdit).await?;
-    let key = path_param::<TranslationKey>(cx).to_owned();
-    let page = href!(translation, TranslationKey(key.clone())).resolve(cx);
+    let key = translation_key(cx).to_owned();
+    let page = href!(translation, translation_key: &key).resolve(cx);
     let text = TextChanges {
         pl: &form.pl,
         en: &form.en,

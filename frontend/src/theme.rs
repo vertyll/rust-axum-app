@@ -3,7 +3,7 @@
 use std::fmt;
 use std::str::FromStr;
 
-use topcoat::context::{Cx, app_context};
+use topcoat::context::{Cx, context};
 use topcoat::cookie::{Cookie, Cookies, SameSite, cookies};
 
 use crate::config::AppConfig;
@@ -72,7 +72,7 @@ pub fn remember(cx: &Cx, theme: Theme) {
         .path("/")
         .http_only(true)
         .same_site(SameSite::Lax)
-        .secure(app_context::<AppConfig>(cx).secure_cookies())
+        .secure(context::<AppConfig>(cx).secure_cookies())
         .permanent()
         .build();
     cookies(cx).add(own);

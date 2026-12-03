@@ -4,6 +4,7 @@
 
 use super::icon::{Icon, IconSize, icon};
 use topcoat::Result;
+use topcoat::context::Cx;
 use topcoat::view::{Child, View, component, view};
 
 const STICKY: &str = "sticky right-0 bg-background shadow-[-8px_0_8px_-8px_rgb(0_0_0/0.15)]";
@@ -11,7 +12,7 @@ const ICON_ACTION: &str = "inline-flex size-8 items-center justify-center rounde
                            hover:bg-foreground/5 hover:text-foreground";
 
 #[component]
-pub async fn actions_head(#[into] label: String) -> Result<impl View> {
+pub async fn actions_head(cx: &Cx, #[into] label: String) -> Result<impl View> {
     Ok(view! {
         <th
             class=(format!(
@@ -24,7 +25,7 @@ pub async fn actions_head(#[into] label: String) -> Result<impl View> {
 }
 
 #[component]
-pub async fn actions_cell(#[default] child: Child<'_>) -> Result<impl View> {
+pub async fn actions_cell(cx: &Cx, #[default] child: Child<'_>) -> Result<impl View> {
     Ok(view! {
         <td class=(format!("{STICKY} p-2 align-middle"))>
             <div class="flex items-center justify-end gap-1">(child)</div>
@@ -33,7 +34,7 @@ pub async fn actions_cell(#[default] child: Child<'_>) -> Result<impl View> {
 }
 
 #[component]
-pub async fn icon_link(#[into] href: String, name: Icon, #[into] label: String) -> Result<impl View> {
+pub async fn icon_link(cx: &Cx, #[into] href: String, name: Icon, #[into] label: String) -> Result<impl View> {
     Ok(view! {
         topcoat::runtime::link(
             href: href,
@@ -48,7 +49,7 @@ pub async fn icon_link(#[into] href: String, name: Icon, #[into] label: String) 
 }
 
 #[component]
-pub async fn icon_download(#[into] href: String, name: Icon, #[into] label: String) -> Result<impl View> {
+pub async fn icon_download(cx: &Cx, #[into] href: String, name: Icon, #[into] label: String) -> Result<impl View> {
     Ok(view! {
         <a
             href=(href)
@@ -66,6 +67,7 @@ pub async fn icon_download(#[into] href: String, name: Icon, #[into] label: Stri
 /// are the form's hidden fields, if it has any.
 #[component]
 pub async fn icon_submit(
+    cx: &Cx,
     #[into] action: String,
     name: Icon,
     #[into] label: String,

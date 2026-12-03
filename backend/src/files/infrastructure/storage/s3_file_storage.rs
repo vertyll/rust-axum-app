@@ -191,7 +191,7 @@ root_domain = ".s3.localhost"
 "#;
 
     async fn garage() -> (ContainerAsync<GenericImage>, S3FileStorage) {
-        let container = GenericImage::new("docker.io/dxflrs/garage", "v2.4.1")
+        let container = GenericImage::new("docker.io/dxflrs/garage", "v2.6.0")
             .with_exposed_port(ContainerPort::Tcp(3900))
             .with_wait_for(WaitFor::Nothing)
             .with_startup_timeout(Duration::from_secs(120))

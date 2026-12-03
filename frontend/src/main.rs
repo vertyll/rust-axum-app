@@ -16,8 +16,8 @@ mod keycloak_cookies;
 mod theme;
 
 use topcoat::asset::{AssetBundle, RouterBuilderAssetExt};
-use topcoat::cookie::RouterBuilderCookieExt;
-use topcoat::runtime::RouterBuilderRuntimeExt;
+use topcoat::cookie::CookieLayer;
+use topcoat::runtime::RuntimeLayer;
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
 
@@ -45,16 +45,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route(backend::proxy::api)
         .route(backend::proxy::uploads)
         .route(keycloak::authorize)
-        .cookies()
+        .layer(CookieLayer::new())
         .assets(AssetBundle::load()?)
-        .runtime()
-        .app_context(Backend::new(
+        .layer(RuntimeLayer::new())
+        .with(Backend::new(
             &config.backend_url,
             config.backend_timeout,
             config.session_cookie(),
         )?)
-        .app_context(ContentSecurityPolicy::new(&config.storage_url)?)
-        .app_context(config)
+        .with(ContentSecurityPolicy::new(&config.storage_url)?)
+        .with(config)
         .build();
 
     topcoat::start(router).await?;

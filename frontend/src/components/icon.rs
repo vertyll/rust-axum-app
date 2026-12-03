@@ -1,4 +1,5 @@
 use topcoat::Result;
+use topcoat::context::Cx;
 use topcoat::view::{View, component, view};
 
 use super::icons;
@@ -90,6 +91,6 @@ impl IconSize {
 
 /// An icon, hidden from screen readers: the text or label beside it names it.
 #[component]
-pub async fn icon(name: Icon, #[default] size: IconSize) -> Result<impl View> {
+pub async fn icon(cx: &Cx, name: Icon, #[default] size: IconSize) -> Result<impl View> {
     Ok(view! { topcoat::icon::icon(data: name.data(), size: size.pixels()) })
 }

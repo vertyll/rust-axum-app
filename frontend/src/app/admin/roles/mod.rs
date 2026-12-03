@@ -74,10 +74,9 @@ pub(crate) async fn role_list(cx: &Cx, page: Signal<usize>, page_size: Signal<us
                     let count = i64::try_from(role.permissions.len()).expect(
                         "a role grants a handful of permissions",
                     );
-                    let page = href!(
-                        role_name::role,
-                        role_name::RoleName(role.name.clone()),
-                    ).resolve(cx);
+                    let page = href!(role_name::role, role_name::role_name: &role.name).resolve(
+                        cx,
+                    );
                     let name_link = page.clone();
                     table_row(
                         attrs: attributes! { id=(format!("role-{}", role.name)) },
@@ -172,7 +171,7 @@ pub(crate) async fn create_role(cx: &Cx, Form(form): Form<NewRoleForm>) -> Resul
         description: form.description.trim(),
     };
     match api::create_role(cx, &role).await {
-        Ok(created) => done(href!(role_name::role, role_name::RoleName(created.name)).resolve(cx)),
+        Ok(created) => done(href!(role_name::role, role_name::role_name: created.name).resolve(cx)),
         Err(err) => Err(refused_with(
             cx,
             href!(roles).resolve(cx),

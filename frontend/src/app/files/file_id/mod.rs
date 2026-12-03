@@ -6,7 +6,7 @@ use serde::Deserialize;
 use topcoat::Result;
 use topcoat::context::Cx;
 use topcoat::router::content::Form;
-use topcoat::router::{href, module_param, page, path_param, route};
+use topcoat::router::{href, module_param, page, route};
 use topcoat::view::{View, attributes, component, view};
 
 use super::api::{self, FileChanges, StoredFile};
@@ -24,13 +24,13 @@ use crate::components::text_field::text_field;
 use crate::forms::{done, refused_with, typed_or};
 use crate::i18n::{Texts, texts};
 
-module_param!(pub file_id: i64, error = not_found);
+module_param!(pub file_id: i64 else not_found);
 
 #[page]
 pub(crate) async fn file(cx: &Cx) -> Result<impl View> {
     let current = require_permission(cx, Permission::FilesView).await?;
     let texts = texts(cx).await?;
-    let id = *path_param::<FileId>(cx)?;
+    let id = *file_id(cx)?;
     let stored = api::get(cx, id).await.map_err(BackendError::into_page_error)?;
     let may_manage = current.may(Permission::FilesManage);
 
@@ -44,7 +44,7 @@ pub(crate) async fn file(cx: &Cx) -> Result<impl View> {
                 ),
             ),
             <a
-                href=(href!(download::download_file, FileId(id)))
+                href=(href!(download::download_file, file_id: id))
                 class=(button_variants(ButtonVariant::Primary, ButtonSize::Md))
             >
                 icon(name: Icon::ArrowDownTray, size: IconSize::Sm)
@@ -66,7 +66,7 @@ pub(crate) async fn file(cx: &Cx) -> Result<impl View> {
 }
 
 #[component]
-async fn file_details(texts: &Texts, stored: &StoredFile) -> Result<impl View> {
+async fn file_details(cx: &Cx, texts: &Texts, stored: &StoredFile) -> Result<impl View> {
     let rows = [
         ("files.fields.type", stored.mime_type.clone()),
         ("files.fields.encoding", stored.encoding.clone()),
@@ -109,7 +109,7 @@ async fn file_changes(cx: &Cx, texts: &Texts, stored: &StoredFile) -> Result<imp
                 <form
                     id="file-details"
                     method="post"
-                    action=(href!(update_file, FileId(id)))
+                    action=(href!(update_file, file_id: id))
                 >
                     field_group(
                         text_field(
@@ -142,7 +142,7 @@ async fn file_changes(cx: &Cx, texts: &Texts, stored: &StoredFile) -> Result<imp
                 )
                 <form
                     method="post"
-                    action=(href!(soft_delete::soft_delete_file, FileId(id)))
+                    action=(href!(soft_delete::soft_delete_file, file_id: id))
                 >
                     button(
                         variant: ButtonVariant::Outline,
@@ -152,7 +152,7 @@ async fn file_changes(cx: &Cx, texts: &Texts, stored: &StoredFile) -> Result<imp
                     )
                 </form>
                 confirm_action(
-                    action: href!(delete::delete_file, FileId(id)).resolve(cx),
+                    action: href!(delete::delete_file, file_id: id).resolve(cx),
                     label: texts.t("files.edit.delete"),
                     question: texts.t_with(
                         "files.edit.delete_question",
@@ -174,17 +174,17 @@ struct FileDetails {
 #[route(POST)]
 pub(crate) async fn update_file(cx: &Cx, Form(details): Form<FileDetails>) -> Result<()> {
     require_permission(cx, Permission::FilesManage).await?;
-    let id = *path_param::<FileId>(cx)?;
+    let id = *file_id(cx)?;
     let changes = FileChanges {
         original_name: details.original_name.trim(),
         mime_type: details.mime_type.trim(),
         encoding: details.encoding.trim(),
     };
     match api::update(cx, id, &changes).await {
-        Ok(_) => done(href!(file, FileId(id)).resolve(cx)),
+        Ok(_) => done(href!(file, file_id: id).resolve(cx)),
         Err(err) => Err(refused_with(
             cx,
-            href!(file, FileId(id)).resolve(cx),
+            href!(file, file_id: id).resolve(cx),
             err,
             [
                 ("original_name", details.original_name),

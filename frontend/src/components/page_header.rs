@@ -1,8 +1,10 @@
 use topcoat::Result;
+use topcoat::context::Cx;
 use topcoat::view::{Child, View, component, view};
 
 #[component]
 pub async fn page_header(
+    cx: &Cx,
     #[into] title: String,
     #[default] description: Option<String>,
     #[default] child: Child<'_>,

@@ -6,7 +6,7 @@
 
 use std::collections::BTreeMap;
 
-use topcoat::context::{Cx, try_request_context};
+use topcoat::context::{Cx, try_context};
 use topcoat::router::error::{internal_server_error, rewrite, see_other};
 use topcoat::router::header::{CONTENT_LENGTH, CONTENT_TYPE};
 use topcoat::router::request::headers;
@@ -28,7 +28,7 @@ impl FormFailure {
 }
 
 pub fn form_failure(cx: &Cx) -> Option<&FormFailure> {
-    try_request_context::<FormFailure>(cx)
+    try_context::<FormFailure>(cx)
 }
 
 pub fn typed_or(cx: &Cx, field: &str, current: &str) -> String {

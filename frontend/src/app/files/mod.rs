@@ -58,7 +58,7 @@ async fn upload_form(cx: &Cx) -> Result<impl View> {
             method="post"
             action=(href!(upload_file))
             data-upload=""
-            data-api=(href!(proxy::api, proxy::Rest(["files"])))
+            data-api=(href!(proxy::api, proxy::rest: ["files"]))
             data-files=(href!(files))
             data-too-large=(texts.t("files.upload.too_large"))
             data-failed=(texts.t("files.upload.failed"))
@@ -147,7 +147,9 @@ async fn files_table(cx: &Cx, texts: &Texts, rows: Vec<StoredFile>) -> Result<im
             table_body(
                 #[key(file.id)]
                 for file in rows {
-                    let page = href!(file_id::file, file_id::FileId(file.id)).resolve(cx);
+                    let page = href!(file_id::file, file_id::file_id: file.id).resolve(
+                        cx,
+                    );
                     let name_link = page.clone();
                     table_row(
                         attrs: attributes! { id=(format!("file-{}", file.id)) },
@@ -175,8 +177,10 @@ async fn files_table(cx: &Cx, texts: &Texts, rows: Vec<StoredFile>) -> Result<im
                             icon_download(
                                 href: href!(
                                     file_id::download::download_file,
-                                    file_id::FileId(file.id),
-                                ).resolve(cx),
+                                    file_id::file_id: file.id,
+                                ).resolve(
+                                    cx,
+                                ),
                                 name: Icon::ArrowDownTray,
                                 label: texts.t("files.detail.download")
                             )

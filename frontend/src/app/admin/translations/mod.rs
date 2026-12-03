@@ -8,7 +8,6 @@ use topcoat::runtime::{Event, Signal, shard, signal};
 use topcoat::view::{View, attributes, component, view};
 
 use self::api::{self as catalog, Translation};
-use self::translation_key::TranslationKey;
 use crate::auth::{Permission, require_permission};
 use crate::backend::BackendError;
 use crate::components::badge::{BadgeVariant, badge};
@@ -99,10 +98,14 @@ pub(crate) async fn message_list(
 #[component]
 async fn message_card(cx: &Cx, message: Translation, may_edit: bool) -> Result<impl View> {
     let texts = texts(cx).await?;
-    let edit = href!(translation_key::translation, TranslationKey(message.key.clone())).resolve(cx);
+    let edit = href!(
+        translation_key::translation,
+        translation_key::translation_key: &message.key,
+    )
+    .resolve(cx);
     let reset = href!(
         translation_key::reset::reset_translation,
-        TranslationKey(message.key.clone())
+        translation_key::translation_key: &message.key,
     )
     .resolve(cx);
     Ok(view! {

@@ -1,5 +1,6 @@
 use topcoat::{
     Result,
+    context::Cx,
     view::{Attributes, Child, StaticClass, View, class, component, view},
 };
 
@@ -16,7 +17,7 @@ const LABEL: StaticClass = class!(
 /// Wrap the control or pass a `for` attribute matching its `id`. Pass the label text as children.
 /// `attrs` are forwarded to the `<label>`, with extra classes added to its classes.
 #[component]
-pub async fn label(#[default] mut attrs: Attributes, #[default] child: Child<'_>) -> Result<impl View> {
+pub async fn label(cx: &Cx, #[default] mut attrs: Attributes, #[default] child: Child<'_>) -> Result<impl View> {
     Ok(view! {
         <label class=(class!(LABEL, attrs.remove("class"))) (attrs)>(child)</label>
     })

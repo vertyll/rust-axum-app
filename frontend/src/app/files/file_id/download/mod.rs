@@ -1,9 +1,9 @@
 use topcoat::Result;
 use topcoat::context::Cx;
-use topcoat::router::{path_param, route};
+use topcoat::router::route;
 
 use super::super::api;
-use super::FileId;
+use super::file_id;
 use crate::auth::{Permission, require_permission};
 use crate::backend::BackendError;
 use crate::forms::done;
@@ -13,7 +13,7 @@ use crate::forms::done;
 #[route(GET)]
 pub(crate) async fn download_file(cx: &Cx) -> Result<()> {
     require_permission(cx, Permission::FilesView).await?;
-    let id = *path_param::<FileId>(cx)?;
+    let id = *file_id(cx)?;
     let link = api::download_link(cx, id)
         .await
         .map_err(BackendError::into_page_error)?;

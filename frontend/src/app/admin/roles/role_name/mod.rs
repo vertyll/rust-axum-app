@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use topcoat::Result;
 use topcoat::context::Cx;
 use topcoat::router::content::RawForm;
-use topcoat::router::{href, module_param, page, path_param, route};
+use topcoat::router::{href, module_param, page, route};
 use topcoat::view::{View, attributes, component, view};
 
 use super::api::{self, Module, Role, RoleChanges};
@@ -33,7 +33,7 @@ const PERMISSION_FIELD: &str = "permission:";
 pub(crate) async fn role(cx: &Cx) -> Result<impl View> {
     let current = require_permission(cx, Permission::RolesView).await?;
     let texts = texts(cx).await?;
-    let name = path_param::<RoleName>(cx).to_owned();
+    let name = role_name(cx).to_owned();
     let (found, modules) = tokio::join!(api::role(cx, &name), api::permissions(cx));
     let found = found.map_err(BackendError::into_page_error)?;
     let modules = modules.map_err(BackendError::into_page_error)?;
@@ -92,7 +92,7 @@ async fn role_form(cx: &Cx, texts: &Texts, found: &Role, modules: &[Module], may
                 <form
                     id="role"
                     method="post"
-                    action=(href!(update_role, RoleName(found.name.clone())))
+                    action=(href!(update_role, role_name: &found.name))
                 >
                     <fieldset disabled=(!may_manage) class="flex flex-col gap-6">
                         text_field(
@@ -136,7 +136,7 @@ async fn role_form(cx: &Cx, texts: &Texts, found: &Role, modules: &[Module], may
                         (texts.t("common.save"))
                     )
                     confirm_action(
-                        action: href!(delete::delete_role, RoleName(found.name.clone())).resolve(
+                        action: href!(delete::delete_role, role_name: &found.name).resolve(
                             cx,
                         ),
                         label: texts.t("admin.roles.delete.label"),
@@ -196,7 +196,7 @@ async fn module_permissions(cx: &Cx, module: &Module, granted: &BTreeSet<String>
 #[route(POST)]
 pub(crate) async fn update_role(cx: &Cx, RawForm(body): RawForm) -> Result<()> {
     require_permission(cx, Permission::RolesManage).await?;
-    let name = path_param::<RoleName>(cx).to_owned();
+    let name = role_name(cx).to_owned();
     let fields: Vec<(String, String)> = form_urlencoded::parse(&body).into_owned().collect();
     let description = fields
         .iter()
@@ -214,7 +214,7 @@ pub(crate) async fn update_role(cx: &Cx, RawForm(body): RawForm) -> Result<()> {
         unrestricted,
         permissions: &permissions,
     };
-    let page = href!(role, RoleName(name.clone())).resolve(cx);
+    let page = href!(role, role_name: &name).resolve(cx);
     match api::update_role(cx, &name, &changes).await {
         Ok(_) => done(page),
         Err(err) => Err(refused_with(cx, page, err, fields)),

@@ -3,7 +3,7 @@
 //! module, which reads the theme and the language, sits above them, so the
 //! two never depend on each other.
 
-use topcoat::context::{Cx, app_context};
+use topcoat::context::{Cx, context};
 use topcoat::cookie::{Cookie, Cookies, SameSite, cookies};
 use topcoat::router::header::HOST;
 use topcoat::router::request::headers;
@@ -43,7 +43,7 @@ pub fn share(cx: &Cx, preference: Preference, code: &str) {
     let cookie = Cookie::build((preference.cookie(), code.to_owned()))
         .path("/")
         .same_site(SameSite::Lax)
-        .secure(app_context::<AppConfig>(cx).secure_cookies())
+        .secure(context::<AppConfig>(cx).secure_cookies())
         .permanent();
     let host = headers(cx).get(HOST).and_then(|host| host.to_str().ok());
     let cookie = match host.and_then(shared_cookie_domain) {

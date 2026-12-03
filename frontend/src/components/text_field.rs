@@ -1,4 +1,5 @@
 use topcoat::Result;
+use topcoat::context::Cx;
 use topcoat::view::{Attributes, View, attributes, component, view};
 
 use crate::components::feedback::field_errors;
@@ -9,6 +10,7 @@ use crate::components::input::input;
 /// go on the `<input>`, such as `required` or `maxlength`.
 #[component]
 pub async fn text_field(
+    cx: &Cx,
     name: &'static str,
     #[into] label: String,
     #[into] value: String,

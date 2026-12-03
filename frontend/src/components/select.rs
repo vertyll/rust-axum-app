@@ -1,5 +1,6 @@
 use topcoat::{
     Result,
+    context::Cx,
     icon::icon,
     view::{Attributes, Child, StaticClass, View, attributes, class, component, view},
 };
@@ -48,7 +49,7 @@ const PICKER: StaticClass = class!(
 /// place a `<legend>` first inside an `<optgroup>` and keep its `label` attribute for browsers that
 /// use the native picker.
 #[component]
-pub async fn select(#[default] mut attrs: Attributes, #[default] child: Child<'_>) -> Result<impl View> {
+pub async fn select(cx: &Cx, #[default] mut attrs: Attributes, #[default] child: Child<'_>) -> Result<impl View> {
     // `appearance: base-select` opts into the customizable picker. It is set
     // from the wrapper because the descendant selector outranks the
     // `appearance-none` fallback in specificity, making the outcome

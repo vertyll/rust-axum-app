@@ -19,7 +19,7 @@ use reqwest::header::{COOKIE, SET_COOKIE};
 use reqwest::{Method, RequestBuilder, Response, StatusCode, redirect};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
-use topcoat::context::{Cx, app_context};
+use topcoat::context::{Cx, context};
 use topcoat::cookie::{Cookie, Cookies, cookies};
 use topcoat::router::error::{forbidden, internal_server_error, not_found, unauthorized};
 
@@ -114,7 +114,7 @@ impl Backend {
 }
 
 fn backend(cx: &Cx) -> &Backend {
-    app_context::<Backend>(cx)
+    context::<Backend>(cx)
 }
 
 pub fn request(cx: &Cx, method: Method, path: &str) -> RequestBuilder {

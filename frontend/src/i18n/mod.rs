@@ -13,7 +13,7 @@ use jiff::Timestamp;
 use jiff::tz::TimeZone;
 use reqwest::header::ACCEPT_LANGUAGE;
 use serde_json::Map;
-use topcoat::context::{Cx, app_context, memoize};
+use topcoat::context::{Cx, context, memoize};
 use topcoat::cookie::{Cookie, Cookies, SameSite, cookies};
 use topcoat::router::error::internal_server_error;
 use topcoat::router::request::headers;
@@ -98,7 +98,7 @@ pub fn remember(cx: &Cx, lang: Lang) {
         .path("/")
         .http_only(true)
         .same_site(SameSite::Lax)
-        .secure(app_context::<AppConfig>(cx).secure_cookies())
+        .secure(context::<AppConfig>(cx).secure_cookies())
         .permanent()
         .build();
     cookies(cx).add(own);

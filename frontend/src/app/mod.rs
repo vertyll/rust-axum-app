@@ -9,7 +9,7 @@ mod sign_out;
 mod theme;
 
 use topcoat::Result;
-use topcoat::context::{Cx, app_context};
+use topcoat::context::{Cx, context};
 use topcoat::router::error::{ForbiddenError, NotFoundError, UnauthorizedError, see_other};
 use topcoat::router::header::{
     CONTENT_SECURITY_POLICY, HeaderValue, REFERRER_POLICY, X_CONTENT_TYPE_OPTIONS, X_FRAME_OPTIONS,
@@ -50,7 +50,7 @@ async fn security_headers(cx: &Cx, body: Body, next: Next<'_>) -> Result<Respons
     headers.insert(X_FRAME_OPTIONS, HeaderValue::from_static("DENY"));
     headers
         .entry(CONTENT_SECURITY_POLICY)
-        .or_insert_with(|| app_context::<ContentSecurityPolicy>(cx).header().clone());
+        .or_insert_with(|| context::<ContentSecurityPolicy>(cx).header().clone());
     headers.insert(X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"));
     headers.insert(REFERRER_POLICY, HeaderValue::from_static("same-origin"));
     Ok(response)

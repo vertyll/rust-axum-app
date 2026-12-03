@@ -1,5 +1,6 @@
 use topcoat::Result;
 use topcoat::asset::{Asset, asset};
+use topcoat::context::Cx;
 use topcoat::view::{Child, View, class, component, view};
 
 use super::icon::{Icon, IconSize, icon};
@@ -20,6 +21,7 @@ pub enum DropdownAlign {
 /// panel's items, styled with [`DROPDOWN_ITEM`].
 #[component]
 pub async fn dropdown(
+    cx: &Cx,
     #[into] label: String,
     trigger: Child<'_>,
     #[default] align: DropdownAlign,

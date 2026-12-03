@@ -60,7 +60,7 @@ pub(crate) async fn user_list(cx: &Cx, page: Signal<usize>, page_size: Signal<us
             table_body(
                 #[key(account.id)]
                 for account in paged.content.clone() {
-                    let page = href!(user_id::user, user_id::UserId(account.id)).resolve(
+                    let page = href!(user_id::user, user_id::user_id: account.id).resolve(
                         cx,
                     );
                     let name_link = page.clone();

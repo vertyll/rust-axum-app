@@ -1,5 +1,6 @@
 use topcoat::{
     Result,
+    context::Cx,
     view::{Attributes, Child, StaticClass, View, class, component, view},
 };
 
@@ -20,7 +21,7 @@ const TEXTAREA: StaticClass = class!(
 /// classes added to its classes. It fills its container and grows with its content where the
 /// browser supports this. Set `aria-invalid="true"` to show the error border and focus ring.
 #[component]
-pub async fn textarea(#[default] mut attrs: Attributes, #[default] child: Child<'_>) -> Result<impl View> {
+pub async fn textarea(cx: &Cx, #[default] mut attrs: Attributes, #[default] child: Child<'_>) -> Result<impl View> {
     Ok(view! {
         <textarea class=(class!(TEXTAREA, attrs.remove("class"))) (attrs)>
             (child)

@@ -2,7 +2,7 @@ pub(crate) mod roles;
 
 use topcoat::Result;
 use topcoat::context::Cx;
-use topcoat::router::{href, module_param, page, path_param};
+use topcoat::router::{href, module_param, page};
 use topcoat::view::{View, attributes, view};
 
 use super::api;
@@ -21,13 +21,13 @@ use crate::components::row_actions::icon_submit;
 use crate::components::select::select;
 use crate::i18n::texts;
 
-module_param!(pub user_id: i64, error = not_found);
+module_param!(pub user_id: i64 else not_found);
 
 #[page]
 pub(crate) async fn user(cx: &Cx) -> Result<impl View> {
     let current = require_permission(cx, Permission::UsersView).await?;
     let texts = texts(cx).await?;
-    let id = *path_param::<UserId>(cx)?;
+    let id = *user_id(cx)?;
     let account = api::user(cx, id).await.map_err(BackendError::into_page_error)?;
     let may_manage = current.may(Permission::UsersManage);
     // Offering a role to give needs the list of roles, which `ROLES_VIEW` reads.
@@ -76,7 +76,7 @@ pub(crate) async fn user(cx: &Cx) -> Result<impl View> {
                             <span class="font-medium">(role.as_str())</span>
                             if may_manage {
                                 icon_submit(
-                                    action: href!(roles::remove::remove_role, UserId(id)).resolve(
+                                    action: href!(roles::remove::remove_role, user_id: id).resolve(
                                         cx,
                                     ),
                                     name: Icon::XMark,
@@ -93,7 +93,7 @@ pub(crate) async fn user(cx: &Cx) -> Result<impl View> {
                 if !assignable.is_empty() {
                     <form
                         method="post"
-                        action=(href!(roles::assign_role, UserId(id)))
+                        action=(href!(roles::assign_role, user_id: id))
                         class="flex flex-col gap-3 sm:flex-row sm:items-end"
                     >
                         field(

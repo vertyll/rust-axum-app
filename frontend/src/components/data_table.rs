@@ -1,4 +1,5 @@
 use topcoat::Result;
+use topcoat::context::Cx;
 use topcoat::view::{Child, View, component, view};
 
 use super::table::table;
@@ -8,7 +9,7 @@ use super::table::table;
 /// [`actions_head`](super::row_actions::actions_head) and
 /// [`actions_cell`](super::row_actions::actions_cell) keep at the right edge.
 #[component]
-pub async fn data_table(#[default] child: Child<'_>) -> Result<impl View> {
+pub async fn data_table(cx: &Cx, #[default] child: Child<'_>) -> Result<impl View> {
     Ok(view! {
         <div class="overflow-hidden rounded-lg border border-border bg-background">
             table((child))

@@ -1,5 +1,6 @@
 use topcoat::{
     Result,
+    context::Cx,
     view::{Attributes, Child, StaticClass, View, class, component, view},
 };
 
@@ -34,6 +35,7 @@ const BASE: StaticClass = class!(
 /// to its classes.
 #[component]
 pub async fn alert(
+    cx: &Cx,
     #[default] variant: AlertVariant,
     #[default] mut attrs: Attributes,
     #[default] child: Child<'_>,
@@ -51,7 +53,7 @@ pub async fn alert(
 
 /// The heading of an alert.
 #[component]
-pub async fn alert_title(#[default] mut attrs: Attributes, #[default] child: Child<'_>) -> Result<impl View> {
+pub async fn alert_title(cx: &Cx, #[default] mut attrs: Attributes, #[default] child: Child<'_>) -> Result<impl View> {
     Ok(view! {
         <p
             class=(class!(
@@ -67,7 +69,11 @@ pub async fn alert_title(#[default] mut attrs: Attributes, #[default] child: Chi
 
 /// Text that explains the alert and any action the reader should take.
 #[component]
-pub async fn alert_description(#[default] mut attrs: Attributes, #[default] child: Child<'_>) -> Result<impl View> {
+pub async fn alert_description(
+    cx: &Cx,
+    #[default] mut attrs: Attributes,
+    #[default] child: Child<'_>,
+) -> Result<impl View> {
     Ok(view! {
         <div
             class=(class!(
