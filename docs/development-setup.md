@@ -111,7 +111,9 @@ cargo test --locked
 ```
 
 The Redis-backed tests (the session store and the shared refresh) start Redis with Testcontainers, so Docker or Podman
-must be running. CI runs the same commands, then the Sonar analysis and the image build.
+must be running, and the object storage tests start Garage. Their tags are those `docker-compose.local.yml` pins,
+`REDIS_TEST_TAG` in `identity::infrastructure` and the image in the S3 storage's tests; a version change updates both.
+CI runs the same commands, then the Sonar analysis and the image build.
 
 The rules both applications' modules keep are checked from `architecture/` with the same three commands; see [its
 README](../architecture/README.md).

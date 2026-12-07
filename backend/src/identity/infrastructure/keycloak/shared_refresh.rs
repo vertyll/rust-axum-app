@@ -185,10 +185,11 @@ mod tests {
     use super::{SharedRefreshes, release};
     use crate::identity::application::session::TokenPair;
     use crate::identity::domain::IdentityError;
+    use crate::identity::infrastructure::REDIS_TEST_TAG;
 
     async fn redis() -> (ContainerAsync<Redis>, Pool) {
         let container = Redis::default()
-            .with_tag("8-alpine")
+            .with_tag(REDIS_TEST_TAG)
             .with_startup_timeout(Duration::from_secs(120))
             .start()
             .await

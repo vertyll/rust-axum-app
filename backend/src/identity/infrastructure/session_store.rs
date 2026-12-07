@@ -86,11 +86,12 @@ mod tests {
     use tower_sessions::session::{Id, Record};
 
     use super::RedisSessionStore;
+    use crate::identity::infrastructure::REDIS_TEST_TAG;
 
     #[tokio::test]
     async fn sessions_live_under_the_application_prefix() {
         let container = Redis::default()
-            .with_tag("8-alpine")
+            .with_tag(REDIS_TEST_TAG)
             .with_startup_timeout(std::time::Duration::from_secs(120))
             .start()
             .await
