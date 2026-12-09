@@ -31,7 +31,7 @@ services:
       retries: 5
 
   redis:
-    image: docker.io/library/redis:8.12.1-alpine
+    image: docker.io/library/redis:8.12.2-alpine
     restart: unless-stopped
     ports:
       - "127.0.0.1:6379:6379"
@@ -78,7 +78,7 @@ services:
       start_period: 15s
 
   garage-init:
-    image: docker.io/amazon/aws-cli:2.43.3
+    image: docker.io/amazon/aws-cli:2.43.5
     depends_on:
       garage:
         condition: service_healthy
@@ -98,7 +98,7 @@ services:
         \"ExposeHeaders\":[\"ETag\"],\"MaxAgeSeconds\":3600}]}"
 
   garage-ui:
-    image: docker.io/noooste/garage-ui:v0.14.0
+    image: docker.io/noooste/garage-ui:v0.15.0
     restart: unless-stopped
     depends_on:
       garage:
@@ -113,7 +113,7 @@ services:
       - "127.0.0.1:3909:8080"
 
   keycloak:
-    image: quay.io/keycloak/keycloak:26.8.2-3
+    image: quay.io/keycloak/keycloak:26.8.2-4
     restart: unless-stopped
     command: start-dev --import-realm
     environment:
