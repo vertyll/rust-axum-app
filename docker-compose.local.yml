@@ -78,7 +78,7 @@ services:
       start_period: 15s
 
   garage-init:
-    image: docker.io/amazon/aws-cli:2.43.5
+    image: docker.io/amazon/aws-cli:2.43.6
     depends_on:
       garage:
         condition: service_healthy
