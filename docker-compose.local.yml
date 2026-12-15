@@ -42,7 +42,7 @@ services:
       retries: 5
 
   redisinsight:
-    image: docker.io/redis/redisinsight:3.10.2
+    image: docker.io/redis/redisinsight:3.12.0
     restart: unless-stopped
     environment:
       RI_ACCEPT_TERMS_AND_CONDITIONS: "true"
@@ -78,7 +78,7 @@ services:
       start_period: 15s
 
   garage-init:
-    image: docker.io/amazon/aws-cli:2.43.6
+    image: docker.io/amazon/aws-cli:2.43.7
     depends_on:
       garage:
         condition: service_healthy
@@ -113,7 +113,7 @@ services:
       - "127.0.0.1:3909:8080"
 
   keycloak:
-    image: quay.io/keycloak/keycloak:26.8.2-4
+    image: quay.io/keycloak/keycloak:26.8.2-5
     restart: unless-stopped
     command: start-dev --import-realm
     environment:

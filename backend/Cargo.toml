@@ -82,4 +82,4 @@ secrecy = "0.10"
 serde_urlencoded = "0.7"
 tempfile = "3"
 tower = { version = "0.5", features = ["util"] }
-testcontainers-modules = { version = "0.15.0", features = ["redis"] }
+testcontainers-modules = { version = "0.16.0", features = ["redis"] }
