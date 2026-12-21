@@ -37,7 +37,7 @@ used_underscore_items = "allow"
 [dependencies]
 anyhow = "1.0"
 async-trait = "0.1"
-aws-sdk-s3 = { version = "1.159", default-features = false, features = ["behavior-version-latest", "default-https-client", "rt-tokio"] }
+aws-sdk-s3 = { version = "1.166", default-features = false, features = ["behavior-version-latest", "default-https-client", "rt-tokio"] }
 axum = { version = "0.8.9", features = ["multipart", "macros"] }
 base64 = "0.23"
 bytes = "1"
@@ -54,7 +54,7 @@ serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 sha2 = "0.11"
 subtle = "2.6"
-swc_icu_messageformat_parser = "46"
+swc_icu_messageformat_parser = "49"
 thiserror = "2.0"
 toasty = { version = "0.11", features = ["postgresql", "jiff", "serde"] }
 toasty-cli = "0.11"
