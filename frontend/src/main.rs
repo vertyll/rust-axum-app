@@ -14,6 +14,7 @@ mod i18n;
 mod keycloak;
 mod keycloak_cookies;
 mod theme;
+mod time_zone;
 
 use topcoat::asset::{AssetBundle, RouterBuilderAssetExt};
 use topcoat::cookie::CookieLayer;

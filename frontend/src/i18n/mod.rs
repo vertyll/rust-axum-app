@@ -21,6 +21,7 @@ use topcoat::router::request::headers;
 use crate::backend::Problem;
 use crate::config::AppConfig;
 use crate::keycloak_cookies::{self, Preference};
+use crate::time_zone;
 
 pub const LANG_COOKIE: &str = "lang";
 
@@ -109,6 +110,7 @@ pub fn remember(cx: &Cx, lang: Lang) {
 pub struct Texts {
     lang: Lang,
     messages: BTreeMap<String, String>,
+    time_zone: TimeZone,
 }
 
 pub type Args = Vec<(&'static str, Value)>;
@@ -147,10 +149,10 @@ impl Texts {
             .collect()
     }
 
-    /// A moment, as a date and a time in UTC.
+    /// A moment, as a date and a time in the reader's time zone, which it names.
     #[must_use]
     pub fn datetime(&self, at: Timestamp) -> String {
-        let at = at.to_zoned_datetime(TimeZone::UTC);
+        let at = at.to_zoned_datetime(self.time_zone.clone());
         let value = DateTimeValue::try_new(
             i32::from(at.year()),
             u8::try_from(at.month()).expect("a month is 1 to 12"),
@@ -161,7 +163,11 @@ impl Texts {
             0,
         )
         .expect("a timestamp's fields are a valid date and time");
-        self.t_with("common.datetime", vec![("at", Value::from(value))])
+        let zone = at.strftime("%Z").to_string();
+        self.t_with(
+            "common.datetime",
+            vec![("at", Value::from(value)), ("zone", Value::from(zone))],
+        )
     }
 
     /// A key missing from the reader's catalog is reported and shown as the
@@ -201,7 +207,11 @@ fn values_of(args: &Map<String, serde_json::Value>) -> Values {
 #[memoize(as_ref)]
 async fn load_texts(cx: &Cx, lang: Lang) -> Option<Texts> {
     match api::catalog(cx, lang).await {
-        Ok(messages) => Some(Texts { lang, messages }),
+        Ok(messages) => Some(Texts {
+            lang,
+            messages,
+            time_zone: time_zone::resolve(time_zone::recorded(cx).as_deref()),
+        }),
         Err(err) => {
             tracing::error!(%lang, "the message catalog could not be read: {err}");
             None
@@ -225,6 +235,7 @@ mod tests {
 
     use formatjs_icu_messageformat::Value;
     use jiff::Timestamp;
+    use jiff::tz::TimeZone;
 
     use super::{Lang, Texts};
     use crate::backend::Problem;
@@ -236,6 +247,7 @@ mod tests {
                 .iter()
                 .map(|(key, message)| ((*key).to_owned(), (*message).to_owned()))
                 .collect::<BTreeMap<_, _>>(),
+            time_zone: TimeZone::UTC,
         }
     }
 
@@ -301,16 +313,27 @@ mod tests {
         assert_eq!(texts.t("common.cancel"), "common.cancel");
     }
 
+    const DATETIME: (&str, &str) = ("common.datetime", "{at, date, medium}, {at, time, short} {zone}");
+
     #[test]
-    fn formats_a_moment_in_utc() {
-        let texts = texts(
-            Lang::En,
-            &[("common.datetime", "{at, date, medium}, {at, time, short} UTC")],
-        );
+    fn formats_a_moment_in_utc_until_the_reader_s_zone_is_known() {
+        let texts = texts(Lang::En, &[DATETIME]);
         let at: Timestamp = "2026-10-16T08:05:00Z".parse().unwrap();
 
-        let text = texts.datetime(at);
+        assert_eq!(texts.datetime(at), "Oct 16, 2026, 8:05\u{202f}AM UTC");
+    }
 
-        assert_eq!(text, "Oct 16, 2026, 8:05\u{202f}AM UTC");
+    #[test]
+    fn formats_a_moment_in_the_reader_s_zone_and_names_it() {
+        let texts = Texts {
+            time_zone: TimeZone::get("Europe/Warsaw").unwrap(),
+            ..texts(Lang::Pl, &[DATETIME])
+        };
+
+        let summer: Timestamp = "2026-10-16T08:05:00Z".parse().unwrap();
+        let winter: Timestamp = "2026-12-21T23:30:00Z".parse().unwrap();
+
+        assert_eq!(texts.datetime(summer), "16 paź 2026, 10:05 CEST");
+        assert_eq!(texts.datetime(winter), "22 gru 2026, 00:30 CET");
     }
 }

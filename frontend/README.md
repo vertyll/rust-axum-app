@@ -128,8 +128,9 @@ Every label and every error is a key of the back-end's catalog: `texts.t(key)`, 
 `texts.problem(&problem)` for a refusal. The language is the one chosen in the header or on Keycloak's pages, kept in a
 cookie both share, then the `lang` cookie, then the browser's `Accept-Language`, then Polish; the sign-in hands it to
 Keycloak. A key missing from the reader's language is shown as the key itself and reported, never taken from another
-language. Dates are shown in UTC, as the server does not know the reader's time zone. `tests/catalog.rs` fails when
-a page uses a key the catalog lacks in either language.
+language. Dates are shown in the reader's time zone, which they name: `time_zone.js` records the one the browser reports
+in the `time_zone` cookie, and until it has, on the first page a browser loads or where scripts are off, they are shown
+in UTC. `tests/catalog.rs` fails when a page uses a key the catalog lacks in either language.
 
 ## Running it
 

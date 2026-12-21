@@ -9,6 +9,7 @@ mod sign_out;
 mod theme;
 
 use topcoat::Result;
+use topcoat::asset::{Asset, asset};
 use topcoat::context::{Cx, context};
 use topcoat::router::error::{ForbiddenError, NotFoundError, UnauthorizedError, see_other};
 use topcoat::router::header::{
@@ -29,6 +30,9 @@ use crate::components::card::{card, card_content, card_description, card_header,
 use crate::content_security_policy::ContentSecurityPolicy;
 use crate::i18n::texts;
 use crate::keycloak;
+
+/// Records the reader's time zone, for the dates on the pages after this one.
+const TIME_ZONE_SCRIPT: Asset = asset!("./time_zone.js");
 
 not_found!();
 
@@ -73,6 +77,7 @@ async fn root_layout(cx: &Cx, slot: Slot<'_>) -> Result<impl View> {
                 <link rel="stylesheet" href=(tailwind::stylesheet!())>
                 topcoat::runtime::script()
                 topcoat::dev::script()
+                <script type="module" src=(TIME_ZONE_SCRIPT)></script>
             </head>
             <body class="flex min-h-screen flex-col">
                 navbar()

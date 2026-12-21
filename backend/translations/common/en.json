@@ -3,7 +3,7 @@
   "common.bytes": "{size, number} B",
   "common.cancel": "Cancel",
   "common.confirm": "Yes, go ahead",
-  "common.datetime": "{at, date, medium}, {at, time, short} UTC",
+  "common.datetime": "{at, date, medium}, {at, time, short} {zone}",
   "common.details": "Details",
   "common.edit": "Edit",
   "common.form.refused": "The change was not saved",
