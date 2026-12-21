@@ -6,7 +6,7 @@ document.addEventListener(
   "toggle",
   (event) => {
     const menu = event.target;
-    if (!(menu instanceof HTMLDetailsElement) || !menu.hasAttribute("data-dropdown") || !menu.open) {
+    if (!(menu instanceof HTMLDetailsElement) || menu.dataset.dropdown === undefined || !menu.open) {
       return;
     }
     for (const other of document.querySelectorAll("details[data-dropdown]")) {
