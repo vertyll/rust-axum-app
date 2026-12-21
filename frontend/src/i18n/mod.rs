@@ -109,7 +109,6 @@ pub fn remember(cx: &Cx, lang: Lang) {
 pub struct Texts {
     lang: Lang,
     messages: BTreeMap<String, String>,
-    fallback: Option<BTreeMap<String, String>>,
 }
 
 pub type Args = Vec<(&'static str, Value)>;
@@ -165,21 +164,16 @@ impl Texts {
         self.t_with("common.datetime", vec![("at", Value::from(value))])
     }
 
-    /// A key missing from the reader's catalog is reported and taken from the
-    /// default language's; the tests check that every key these pages use is
-    /// in both.
+    /// A key missing from the reader's catalog is reported and shown as the
+    /// key itself, never taken from another language; the tests check that
+    /// every key these pages use is in every catalog.
     fn format(&self, key: &str, values: &Values) -> String {
-        let (message, lang) = if let Some(message) = self.messages.get(key) {
-            (message, self.lang)
-        } else {
+        let Some(message) = self.messages.get(key) else {
             tracing::warn!(key, lang = %self.lang, "message key missing from the catalog");
-            let Some(message) = self.fallback.as_ref().and_then(|fallback| fallback.get(key)) else {
-                return key.to_owned();
-            };
-            (message, Lang::default())
+            return key.to_owned();
         };
         IcuMessageFormat::try_new(message)
-            .and_then(|format| format.format_to_string(lang.code(), values))
+            .and_then(|format| format.format_to_string(self.lang.code(), values))
             .unwrap_or_else(|err| {
                 tracing::warn!(key, lang = %self.lang, "message could not be formatted: {err}");
                 message.clone()
@@ -206,19 +200,8 @@ fn values_of(args: &Map<String, serde_json::Value>) -> Values {
 
 #[memoize(as_ref)]
 async fn load_texts(cx: &Cx, lang: Lang) -> Option<Texts> {
-    let fallback_lang = (lang != Lang::default()).then(Lang::default);
-    let (messages, fallback) = tokio::join!(api::catalog(cx, lang), async {
-        match fallback_lang {
-            Some(fallback_lang) => api::catalog(cx, fallback_lang).await.map(Some),
-            None => Ok(None),
-        }
-    });
-    match messages.and_then(|messages| fallback.map(|fallback| (messages, fallback))) {
-        Ok((messages, fallback)) => Some(Texts {
-            lang,
-            messages,
-            fallback,
-        }),
+    match api::catalog(cx, lang).await {
+        Ok(messages) => Some(Texts { lang, messages }),
         Err(err) => {
             tracing::error!(%lang, "the message catalog could not be read: {err}");
             None
@@ -253,7 +236,6 @@ mod tests {
                 .iter()
                 .map(|(key, message)| ((*key).to_owned(), (*message).to_owned()))
                 .collect::<BTreeMap<_, _>>(),
-            fallback: None,
         }
     }
 
@@ -310,6 +292,13 @@ mod tests {
 
         assert_eq!(texts.field_errors(&problem, "description"), ["At most 255 characters."]);
         assert_eq!(texts.field_errors(&problem, "name"), Vec::<String>::new());
+    }
+
+    #[test]
+    fn shows_a_missing_key_as_the_key() {
+        let texts = texts(Lang::Pl, &[("common.save", "Zapisz")]);
+
+        assert_eq!(texts.t("common.cancel"), "common.cancel");
     }
 
     #[test]

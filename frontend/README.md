@@ -74,8 +74,9 @@ and the page never flashes the other theme while it loads. Keycloak's pages wear
 | `/legal/terms`, `/legal/privacy`      | the terms of use and the privacy policy                 | —                                          |
 
 Each page calls `require_auth` or `require_permission` itself, and hides what the reader's roles do not grant; the back
-end checks every call again, so a hidden link is not the protection. A page the reader may not open answers `401`,
-`403` or `404` through the layout. Keycloak's terms page links to the two legal pages.
+end checks every call again, so a hidden link is not the protection. A page that needs a session sends a signed-out
+reader to sign in with `303`, and one the reader may not open answers `403` or `404` through the layout. Keycloak's
+terms page links to the two legal pages.
 
 ## The back-end behind it
 
@@ -126,9 +127,9 @@ Topcoat sets no nonce on the scripts it writes, so the policy allows this origin
 Every label and every error is a key of the back-end's catalog: `texts.t(key)`, `texts.t_with(key, args)`, and
 `texts.problem(&problem)` for a refusal. The language is the one chosen in the header or on Keycloak's pages, kept in a
 cookie both share, then the `lang` cookie, then the browser's `Accept-Language`, then Polish; the sign-in hands it to
-Keycloak. A key missing from the reader's language is taken
-from Polish and reported. Dates are shown in UTC, as the server does not know the reader's time zone.
-`tests/catalog.rs` fails when a page uses a key the catalog lacks in either language.
+Keycloak. A key missing from the reader's language is shown as the key itself and reported, never taken from another
+language. Dates are shown in UTC, as the server does not know the reader's time zone. `tests/catalog.rs` fails when
+a page uses a key the catalog lacks in either language.
 
 ## Running it
 
