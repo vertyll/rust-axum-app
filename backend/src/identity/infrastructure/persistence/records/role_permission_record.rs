@@ -4,7 +4,7 @@ use toasty::Deferred;
 use super::{PermissionRecord, RoleRecord};
 
 #[derive(Debug, toasty::Model)]
-#[table = "role_permissions"]
+#[table = "role_permission"]
 pub struct RolePermissionRecord {
     #[key]
     #[auto]

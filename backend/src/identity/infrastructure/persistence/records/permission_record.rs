@@ -5,7 +5,7 @@ use super::RolePermissionRecord;
 
 /// A permission some module declares; the registry is rewritten at start-up.
 #[derive(Debug, toasty::Model)]
-#[table = "permissions"]
+#[table = "permission"]
 pub struct PermissionRecord {
     #[key]
     #[auto]

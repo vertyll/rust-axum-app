@@ -3,7 +3,7 @@ use jiff::Timestamp;
 use crate::translations::domain::{LocalizedText, Translation};
 
 #[derive(Debug, toasty::Model)]
-#[table = "translations"]
+#[table = "translation"]
 pub struct TranslationRecord {
     #[key]
     #[auto]

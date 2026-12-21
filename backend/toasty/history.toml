@@ -19,3 +19,8 @@ snapshot_name = "0002_snapshot.toml"
 id = 2539779501874917092
 name = "0003_file_uploads_drop_paths.sql"
 snapshot_name = "0003_snapshot.toml"
+
+[[migrations]]
+id = 416072240301054871
+name = "0004_singular_table_names.sql"
+snapshot_name = "0004_snapshot.toml"

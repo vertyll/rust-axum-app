@@ -4,12 +4,12 @@ Answers: who decides what a person may do, and where that decision is made.
 
 ## The split
 
-| Concern                         | Owner                        | Where it lives                                           |
-|---------------------------------|------------------------------|----------------------------------------------------------|
-| Who the person is               | Keycloak                     | the access token, `realm_access.roles`                   |
-| Which permissions exist         | the module that checks one   | its `CATALOGUE`, in `application/permissions.rs`         |
-| What a role grants              | the `identity` module        | the `roles`, `permissions` and `role_permissions` tables |
-| Whether this request is allowed | the handler's `Permitted<P>` | the `Caller`, built once per request                     |
+| Concern                         | Owner                        | Where it lives                                        |
+|---------------------------------|------------------------------|-------------------------------------------------------|
+| Who the person is               | Keycloak                     | the access token, `realm_access.roles`                |
+| Which permissions exist         | the module that checks one   | its `CATALOGUE`, in `application/permissions.rs`      |
+| What a role grants              | the `identity` module        | the `role`, `permission` and `role_permission` tables |
+| Whether this request is allowed | the handler's `Permitted<P>` | the `Caller`, built once per request                  |
 
 Keycloak is the identity provider, not the authorization system: it says who is calling and which realm roles they
 hold, never what those roles may do. What a role grants stays out of the token, so a permission taken away stops

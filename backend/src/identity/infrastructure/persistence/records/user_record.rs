@@ -5,7 +5,7 @@ use super::UserRoleRecord;
 use crate::identity::domain::{Email, IdentityError, KeycloakId, RoleName, User, UserId};
 
 #[derive(Debug, toasty::Model)]
-#[table = "users"]
+#[table = "user_account"]
 pub struct UserRecord {
     #[key]
     #[auto]

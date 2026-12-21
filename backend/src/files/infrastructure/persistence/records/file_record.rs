@@ -3,7 +3,7 @@ use jiff::Timestamp;
 use crate::files::domain::{FileId, FilesError, StoredFile};
 
 #[derive(Debug, toasty::Model)]
-#[table = "files"]
+#[table = "file"]
 pub struct FileRecord {
     #[key]
     #[auto]
