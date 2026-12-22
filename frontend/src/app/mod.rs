@@ -107,17 +107,19 @@ async fn root_layout(cx: &Cx, slot: Slot<'_>) -> Result<impl View> {
                         )
                     </div>
                 </main>
-                site_footer(signed_in: signed_in)
+                if !signed_in {
+                    site_footer()
+                }
             </body>
         </html>
     })
 }
 
 #[component]
-async fn site_footer(cx: &Cx, signed_in: bool) -> Result<impl View> {
+async fn site_footer(cx: &Cx) -> Result<impl View> {
     let texts = texts(cx).await?;
     Ok(view! {
-        <footer class=(class!("border-t border-border", "md:ml-24" if signed_in))>
+        <footer class="border-t border-border">
             <nav
                 class="mx-auto flex max-w-5xl flex-col items-center gap-2 px-4 py-4 text-center text-sm text-muted-foreground sm:px-6"
                 aria-label=(texts.t("layout.footer.label"))

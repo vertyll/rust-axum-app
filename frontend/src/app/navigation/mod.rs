@@ -10,7 +10,7 @@ use topcoat::router::request::uri;
 use topcoat::runtime::link;
 use topcoat::view::{View, attributes, class, component, view};
 
-use super::{account, admin, files, home, language, sign_out, theme};
+use super::{account, admin, files, home, language, legal, sign_out, theme};
 use crate::auth::{CurrentUser, Permission, fetch_current_user};
 use crate::components::button::{ButtonSize, ButtonVariant, button_variants};
 use crate::components::dropdown::{
@@ -224,9 +224,7 @@ pub async fn navbar(cx: &Cx) -> Result<impl View> {
                                     <span>(texts.t(module.label_key()))</span>
                                 )
                             }
-                            <div class="mt-1 border-t border-border pt-1">
-                                account_items()
-                            </div>
+                            legal_and_account_items()
                         )
                     }
                 </div>
@@ -260,6 +258,17 @@ pub async fn navbar(cx: &Cx) -> Result<impl View> {
     })
 }
 
+/// What follows the modules in the menu of a phone, which has no side bar.
+#[component]
+async fn legal_and_account_items(cx: &Cx) -> Result<impl View> {
+    Ok(view! {
+        <div class="mt-1 border-t border-border pt-1">
+            legal_links(class: DROPDOWN_ITEM)
+        </div>
+        <div class="mt-1 border-t border-border pt-1">account_items()</div>
+    })
+}
+
 #[component]
 async fn account_items(cx: &Cx) -> Result<impl View> {
     let texts = texts(cx).await?;
@@ -276,6 +285,25 @@ async fn account_items(cx: &Cx) -> Result<impl View> {
                 <span>(texts.t("layout.sign_out"))</span>
             </button>
         </form>
+    })
+}
+
+/// The legal pages, which a signed-in reader finds in the navigation, as the
+/// footer is shown to visitors only.
+#[component]
+async fn legal_links(cx: &Cx, class: &'static str) -> Result<impl View> {
+    let texts = texts(cx).await?;
+    Ok(view! {
+        link(
+            href: href!(legal::terms::terms),
+            attrs: attributes! { class=(class) },
+            (texts.t("legal.terms.title"))
+        )
+        link(
+            href: href!(legal::privacy::privacy),
+            attrs: attributes! { class=(class) },
+            (texts.t("legal.privacy.title"))
+        )
     })
 }
 
@@ -383,10 +411,10 @@ pub async fn sidebar(cx: &Cx) -> Result<impl View> {
     Ok(view! {
         if !sections.is_empty() {
             <nav
-                class="fixed top-16 bottom-0 left-0 hidden w-24 border-r border-border bg-card md:block"
+                class="fixed top-16 bottom-0 left-0 hidden w-24 flex-col overflow-y-auto border-r border-border bg-card md:flex"
                 aria-label=(texts.t("layout.sidebar.label"))
             >
-                <ul class="flex h-full flex-col items-center gap-4 py-8">
+                <ul class="flex flex-1 flex-col items-center gap-4 py-8">
                     #[key(section.label_key())]
                     for section in sections.iter().copied() {
                         <li>
@@ -407,6 +435,11 @@ pub async fn sidebar(cx: &Cx) -> Result<impl View> {
                         </li>
                     }
                 </ul>
+                <div
+                    class="flex flex-col gap-2 px-2 pb-4 text-center text-xs text-muted-foreground"
+                >
+                    legal_links(class: "hover:text-foreground")
+                </div>
             </nav>
             <nav
                 class="border-b border-border bg-background md:hidden"
