@@ -71,10 +71,15 @@ pub struct PageRequest {
 #[derive(Debug, Clone, Deserialize)]
 pub struct Page<T> {
     pub items: Vec<T>,
-    #[serde(rename = "page")]
-    pub number: u32,
-    pub size: u32,
-    pub total_elements: u64,
+    pub pagination: Pagination,
+}
+
+/// Where a page stands in the whole collection; the first page is 0.
+#[derive(Debug, Clone, Copy, Deserialize)]
+pub struct Pagination {
+    pub total: u64,
+    pub page: u32,
+    pub page_size: u32,
     pub total_pages: u64,
 }
 

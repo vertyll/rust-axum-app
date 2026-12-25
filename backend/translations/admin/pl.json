@@ -40,7 +40,6 @@
   "admin.translations.outdated.heading": "Tekst domyślny zmienił się po Twojej edycji",
   "admin.translations.outdated.keep": "Zostaw mój",
   "admin.translations.outdated.label": "Nieaktualny",
-  "admin.translations.outdated.no_text": "brak tekstu",
   "admin.translations.outdated.now": "Jest: {text}",
   "admin.translations.outdated.take": "Weź nowy domyślny",
   "admin.translations.outdated.was": "Było: {text}",

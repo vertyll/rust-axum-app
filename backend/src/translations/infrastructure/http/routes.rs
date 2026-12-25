@@ -14,7 +14,7 @@ use validator::Validate;
 
 use super::error::ApiError;
 use super::requests::{StatusFilter, TranslationRequest};
-use super::responses::{ImportResponse, TranslationResponse};
+use super::responses::{CatalogueResponse, ImportResponse, TranslationResponse};
 use crate::identity::guards::Permitted;
 use crate::shared_http::pagination::{PageQuery, PageResponse};
 use crate::shared_http::problem::{JsonBody, PathParam, QueryParams};
@@ -61,7 +61,7 @@ async fn catalogue<R: TranslationRepository>(
     Ok(if unchanged {
         (StatusCode::NOT_MODIFIED, caching).into_response()
     } else {
-        (caching, Json(catalogue)).into_response()
+        (caching, Json(CatalogueResponse::new(language, catalogue))).into_response()
     })
 }
 

@@ -114,7 +114,7 @@ pub(crate) async fn file_list(cx: &Cx, page: Signal<usize>, page_size: Signal<us
         .await
         .map_err(BackendError::into_page_error)?;
     Ok(view! {
-        if paged.total_elements == 0 {
+        if paged.pagination.total == 0 {
             <p
                 class="rounded-lg border border-dashed border-border px-4 py-12 text-center text-sm text-muted-foreground"
             >

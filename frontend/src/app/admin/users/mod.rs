@@ -76,6 +76,9 @@ pub(crate) async fn user_list(cx: &Cx, page: Signal<usize>, page_size: Signal<us
                         table_cell((account.email.as_str()))
                         table_cell(
                             <div class="flex gap-1">
+                                if account.roles.is_empty() {
+                                    "-"
+                                }
                                 for role in account.roles.iter() {
                                     badge(variant: BadgeVariant::Secondary, (role.as_str()))
                                 }

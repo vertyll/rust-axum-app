@@ -40,7 +40,6 @@
   "admin.translations.outdated.heading": "The default text has changed since you edited this one",
   "admin.translations.outdated.keep": "Keep mine",
   "admin.translations.outdated.label": "Outdated",
-  "admin.translations.outdated.no_text": "no text",
   "admin.translations.outdated.now": "Now: {text}",
   "admin.translations.outdated.take": "Take the new default",
   "admin.translations.outdated.was": "Was: {text}",

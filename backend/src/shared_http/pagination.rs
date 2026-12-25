@@ -47,20 +47,30 @@ impl PageQuery {
 #[derive(Debug, Serialize)]
 pub struct PageResponse<T> {
     pub items: Vec<T>,
+    pub pagination: Pagination,
+}
+
+/// Where a page stands in the whole collection; the first page is 0.
+#[derive(Debug, Serialize)]
+pub struct Pagination {
+    pub total: u64,
     pub page: u32,
-    pub size: u32,
-    pub total_elements: u64,
+    pub page_size: u32,
     pub total_pages: u64,
+    pub has_more: bool,
 }
 
 impl<D, T: From<D>> From<PageResult<D>> for PageResponse<T> {
     fn from(page: PageResult<D>) -> Self {
         let total_pages = page.total_pages();
         Self {
-            page: page.page,
-            size: page.size,
-            total_elements: page.total,
-            total_pages,
+            pagination: Pagination {
+                total: page.total,
+                page: page.page,
+                page_size: page.size,
+                total_pages,
+                has_more: u64::from(page.page) + 1 < total_pages,
+            },
             items: page.items.into_iter().map(T::from).collect(),
         }
     }
@@ -77,7 +87,8 @@ pub struct ListResponse<T> {
 mod tests {
     use validator::Validate;
 
-    use super::{ListResponse, PageQuery};
+    use super::{ListResponse, PageQuery, PageResponse};
+    use crate::shared_kernel::pagination::PageRequest;
 
     #[test]
     fn a_missing_page_and_size_mean_the_first_twenty() {
@@ -92,6 +103,16 @@ mod tests {
         let query = PageQuery { page: 0, size: 500 };
 
         assert!(query.validate().is_err());
+    }
+
+    #[test]
+    fn a_page_says_where_it_stands_in_the_whole() {
+        let page = PageRequest::new(0, 2).unwrap().slice(vec![1, 2, 3]);
+
+        assert_eq!(
+            serde_json::to_string(&PageResponse::<i32>::from(page)).unwrap(),
+            r#"{"items":[1,2],"pagination":{"total":3,"page":0,"page_size":2,"total_pages":2,"has_more":true}}"#
+        );
     }
 
     #[test]

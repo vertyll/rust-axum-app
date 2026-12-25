@@ -214,7 +214,7 @@ async fn rejection_table(cx: &Cx, rejections: Vec<Rejection>) -> Result<impl Vie
                                 attrs: attributes! { class="font-mono" },
                                 (rejection.key.as_str())
                             )
-                            table_cell((rejection.language.as_deref().unwrap_or("–")))
+                            table_cell((rejection.language.as_deref().unwrap_or("-")))
                             table_cell(
                                 (texts.message(&rejection.code, &rejection.args))
                             )
@@ -246,7 +246,7 @@ pub(crate) async fn message_list(
         .map_err(BackendError::into_page_error)?;
 
     Ok(view! {
-        if paged.total_elements == 0 {
+        if paged.pagination.total == 0 {
             <p
                 class="rounded-lg border border-dashed border-border px-4 py-12 text-center text-sm text-muted-foreground"
             >

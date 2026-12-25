@@ -87,7 +87,13 @@ pub(crate) async fn role_list(cx: &Cx, page: Signal<usize>, page_size: Signal<us
                                 (role.name.as_str())
                             )
                         )
-                        table_cell((role.description.as_str()))
+                        table_cell(
+                            if role.description.is_empty() {
+                                "-"
+                            } else {
+                                (role.description.as_str())
+                            }
+                        )
                         table_cell(
                             if role.unrestricted {
                                 badge((texts.t("admin.roles.unrestricted")))

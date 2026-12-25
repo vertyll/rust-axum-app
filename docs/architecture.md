@@ -92,10 +92,7 @@ to 100 and 20 by default; a size out of range is a validation problem. They answ
 ```json
 {
   "items": [{ "id": 7, "original_name": "report.pdf" }],
-  "page": 0,
-  "size": 20,
-  "total_elements": 57,
-  "total_pages": 3
+  "pagination": { "total": 57, "page": 0, "page_size": 20, "total_pages": 3, "has_more": true }
 }
 ```
 

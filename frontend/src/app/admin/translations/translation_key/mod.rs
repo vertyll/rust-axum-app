@@ -224,7 +224,7 @@ async fn outdated_text(cx: &Cx, message: &Translation, lang: Lang, save: &str, r
     let default = message.default_text(lang);
     let described = |text: &str| {
         if text.trim().is_empty() {
-            texts.t("admin.translations.outdated.no_text")
+            "-".to_owned()
         } else {
             text.to_owned()
         }

@@ -41,6 +41,9 @@ pub(crate) async fn account(cx: &Cx) -> Result<impl View> {
                             (texts.t("account.profile.roles"))
                         </dt>
                         <dd class="flex flex-wrap gap-1">
+                            if user.roles.is_empty() {
+                                "-"
+                            }
                             for role in user.roles.iter() {
                                 badge(variant: BadgeVariant::Secondary, (role.as_str()))
                             }

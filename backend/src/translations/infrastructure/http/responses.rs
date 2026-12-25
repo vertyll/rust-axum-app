@@ -1,9 +1,29 @@
+use std::collections::BTreeMap;
+
 use jiff::Timestamp;
 use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::translations::application::ImportResult;
 use crate::translations::domain::{Language, LocalizedText, Rejection, RejectionReason, Translation};
+
+/// The messages of one language by their keys, in an object so that a field can
+/// be added without breaking a client.
+#[derive(Debug, Serialize)]
+pub struct CatalogueResponse {
+    pub language: &'static str,
+    pub entries: BTreeMap<String, String>,
+}
+
+impl CatalogueResponse {
+    #[must_use]
+    pub fn new(language: Language, entries: BTreeMap<String, String>) -> Self {
+        Self {
+            language: language.code(),
+            entries,
+        }
+    }
+}
 
 #[derive(Debug, Serialize)]
 pub struct TranslationResponse {

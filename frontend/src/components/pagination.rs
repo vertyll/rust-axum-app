@@ -43,7 +43,7 @@ where
     Fut: Future<Output = Result<Page<T>, BackendError>>,
 {
     let page = fetch(request).await?;
-    match u32::try_from(page.total_pages) {
+    match u32::try_from(page.pagination.total_pages) {
         Ok(pages) if pages > 0 && request.page >= pages => {
             fetch(PageRequest {
                 page: pages - 1,
@@ -68,10 +68,10 @@ impl<T> From<&Page<T>> for PageInfo {
     fn from(page: &Page<T>) -> Self {
         let count = |value: u64| usize::try_from(value).unwrap_or(usize::MAX);
         Self {
-            current: page.number as usize + 1,
-            pages: count(page.total_pages).max(1),
-            size: page.size as usize,
-            total: count(page.total_elements),
+            current: page.pagination.page as usize + 1,
+            pages: count(page.pagination.total_pages).max(1),
+            size: page.pagination.page_size as usize,
+            total: count(page.pagination.total),
         }
     }
 }
