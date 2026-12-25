@@ -41,7 +41,7 @@ pub(crate) async fn user(cx: &Cx) -> Result<impl View> {
         )
         .await
         .map_err(BackendError::into_page_error)?
-        .content
+        .items
         .into_iter()
         .map(|role| role.name)
         .filter(|name| !account.roles.contains(name))

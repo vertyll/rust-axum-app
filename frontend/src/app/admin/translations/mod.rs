@@ -255,7 +255,7 @@ pub(crate) async fn message_list(
         }
         <ul class="flex flex-col gap-3">
             #[key(message.key.clone())]
-            for message in paged.content.clone() {
+            for message in paged.items.clone() {
                 message_card(message: message, may_edit: may_edit)
             }
         </ul>

@@ -1,5 +1,6 @@
 //! How a paged collection travels over HTTP: `?page=0&size=20` in, and the
-//! page with its totals out.
+//! page with its totals out. A collection that stays short comes whole, in the
+//! same `items`.
 
 use serde::{Deserialize, Serialize};
 use validator::Validate;
@@ -45,7 +46,7 @@ impl PageQuery {
 
 #[derive(Debug, Serialize)]
 pub struct PageResponse<T> {
-    pub content: Vec<T>,
+    pub items: Vec<T>,
     pub page: u32,
     pub size: u32,
     pub total_elements: u64,
@@ -60,16 +61,23 @@ impl<D, T: From<D>> From<PageResult<D>> for PageResponse<T> {
             size: page.size,
             total_elements: page.total,
             total_pages,
-            content: page.items.into_iter().map(T::from).collect(),
+            items: page.items.into_iter().map(T::from).collect(),
         }
     }
+}
+
+/// A whole collection, in an object so that a page or a total can be added
+/// without breaking a client.
+#[derive(Debug, Serialize)]
+pub struct ListResponse<T> {
+    pub items: Vec<T>,
 }
 
 #[cfg(test)]
 mod tests {
     use validator::Validate;
 
-    use super::PageQuery;
+    use super::{ListResponse, PageQuery};
 
     #[test]
     fn a_missing_page_and_size_mean_the_first_twenty() {
@@ -84,5 +92,12 @@ mod tests {
         let query = PageQuery { page: 0, size: 500 };
 
         assert!(query.validate().is_err());
+    }
+
+    #[test]
+    fn a_whole_collection_travels_in_an_object() {
+        let list = ListResponse { items: vec![1, 2] };
+
+        assert_eq!(serde_json::to_string(&list).unwrap(), r#"{"items":[1,2]}"#);
     }
 }

@@ -5,7 +5,7 @@ use reqwest::Method;
 use serde::{Deserialize, Serialize};
 use topcoat::context::Cx;
 
-use crate::backend::{self, BackendError, Page, PageRequest, segment};
+use crate::backend::{self, BackendError, Listing, Page, PageRequest, segment};
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct Role {
@@ -53,7 +53,9 @@ pub async fn role(cx: &Cx, name: &str) -> Result<Role, BackendError> {
 }
 
 pub async fn permissions(cx: &Cx) -> Result<Vec<Module>, BackendError> {
-    backend::json(cx, backend::request(cx, Method::GET, "/api/admin/permissions")).await
+    let modules: Listing<Module> =
+        backend::json(cx, backend::request(cx, Method::GET, "/api/admin/permissions")).await?;
+    Ok(modules.items)
 }
 
 pub async fn create_role(cx: &Cx, role: &NewRole<'_>) -> Result<Role, BackendError> {

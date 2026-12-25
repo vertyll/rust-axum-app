@@ -59,7 +59,7 @@ pub(crate) async fn user_list(cx: &Cx, page: Signal<usize>, page_size: Signal<us
             )
             table_body(
                 #[key(account.id)]
-                for account in paged.content.clone() {
+                for account in paged.items.clone() {
                     let page = href!(user_id::user, user_id::user_id: account.id).resolve(
                         cx,
                     );

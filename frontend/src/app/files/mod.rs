@@ -121,7 +121,7 @@ pub(crate) async fn file_list(cx: &Cx, page: Signal<usize>, page_size: Signal<us
                 (texts.t("files.list.empty"))
             </p>
         } else {
-            files_table(texts: texts, rows: paged.content.clone())
+            files_table(texts: texts, rows: paged.items.clone())
             pagination(
                 page: &page,
                 page_size: &page_size,

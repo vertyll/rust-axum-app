@@ -70,12 +70,18 @@ pub struct PageRequest {
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct Page<T> {
-    pub content: Vec<T>,
+    pub items: Vec<T>,
     #[serde(rename = "page")]
     pub number: u32,
     pub size: u32,
     pub total_elements: u64,
     pub total_pages: u64,
+}
+
+/// A collection the back end sends whole.
+#[derive(Debug, Deserialize)]
+pub struct Listing<T> {
+    pub items: Vec<T>,
 }
 
 #[derive(Debug)]

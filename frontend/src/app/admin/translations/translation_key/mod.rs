@@ -48,7 +48,7 @@ pub(crate) async fn translation(cx: &Cx) -> Result<impl View> {
     )
     .await
     .map_err(BackendError::into_page_error)?
-    .content
+    .items
     .into_iter()
     .find(|message| message.key == key)
     .ok_or_else(not_found)?;

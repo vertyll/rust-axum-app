@@ -70,7 +70,7 @@ pub(crate) async fn role_list(cx: &Cx, page: Signal<usize>, page_size: Signal<us
             )
             table_body(
                 #[key(role.name.clone())]
-                for role in paged.content.clone() {
+                for role in paged.items.clone() {
                     let count = i64::try_from(role.permissions.len()).expect(
                         "a role grants a handful of permissions",
                     );

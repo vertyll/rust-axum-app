@@ -18,7 +18,7 @@ use crate::identity::infrastructure::http::error::ApiError;
 use crate::identity::infrastructure::http::extract::Permitted;
 use crate::identity::infrastructure::http::requests::{NewRoleRequest, RoleChangesRequest};
 use crate::identity::infrastructure::http::responses::{ModuleResponse, RoleResponse};
-use crate::shared_http::pagination::{PageQuery, PageResponse};
+use crate::shared_http::pagination::{ListResponse, PageQuery, PageResponse};
 use crate::shared_http::problem::{JsonBody, PathParam, QueryParams};
 
 pub fn roles_router<P: IdentityPorts>(identity: Arc<IdentityService<P>>) -> Router {
@@ -33,8 +33,9 @@ pub fn roles_router<P: IdentityPorts>(identity: Arc<IdentityService<P>>) -> Rout
 async fn permissions<P: IdentityPorts>(
     State(identity): Identity<P>,
     Permitted(_caller, _): Permitted<RolesView>,
-) -> Result<Json<Vec<ModuleResponse>>, ApiError> {
-    Ok(Json(ModuleResponse::grouped(identity.permissions().await?)))
+) -> Result<Json<ListResponse<ModuleResponse>>, ApiError> {
+    let items = ModuleResponse::grouped(identity.permissions().await?);
+    Ok(Json(ListResponse { items }))
 }
 
 async fn list_roles<P: IdentityPorts>(
