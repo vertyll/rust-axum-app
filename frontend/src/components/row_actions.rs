@@ -87,3 +87,19 @@ pub async fn icon_submit(
         </form>
     })
 }
+
+/// Stands in the place of an action that nobody may take, and says why.
+#[component]
+pub async fn icon_note(cx: &Cx, name: Icon, #[into] label: String) -> Result<impl View> {
+    Ok(view! {
+        <span
+            role="img"
+            tabindex="0"
+            class="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground"
+            title=(label.clone())
+            aria-label=(label)
+        >
+            icon(name: name, size: IconSize::Md)
+        </span>
+    })
+}

@@ -3,7 +3,16 @@ use std::sync::Arc;
 
 use jiff::Timestamp;
 
-use crate::translations::domain::{Language, LocalizedText, Translation, TranslationRepository, TranslationsError};
+use crate::translations::domain::{
+    ImportedRow, Language, LocalizedText, Translation, TranslationRepository, TranslationsError, import,
+};
+
+/// How many rows of a spreadsheet changed a text, and how many did not.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ImportResult {
+    pub updated: usize,
+    pub unchanged: usize,
+}
 
 #[derive(Clone)]
 pub struct TranslationsService<R> {
@@ -51,9 +60,41 @@ impl<R: TranslationRepository> TranslationsService<R> {
 
     pub async fn reset(&self, key: &str) -> Result<Translation, TranslationsError> {
         let mut translation = self.find(key).await?;
-        translation.reset(Timestamp::now());
+        translation.reset(Timestamp::now())?;
         self.repository.update(&translation).await?;
         Ok(translation)
+    }
+
+    /// Takes the texts of every row or, when anything in them is wrong, none.
+    pub async fn import(&self, rows: Vec<ImportedRow>) -> Result<ImportResult, TranslationsError> {
+        let stored: BTreeMap<String, Translation> = self
+            .repository
+            .find_all()
+            .await?
+            .into_iter()
+            .map(|translation| (translation.key.clone(), translation))
+            .collect();
+        let rejections = import::rejections(&rows, &stored);
+        if !rejections.is_empty() {
+            return Err(TranslationsError::ImportRejected(rejections));
+        }
+
+        let now = Timestamp::now();
+        let total = rows.len();
+        let mut changed = Vec::new();
+        for row in rows {
+            let current = stored.get(&row.key).ok_or(TranslationsError::NotFound)?;
+            if row.message != current.message.trimmed() {
+                let mut translation = current.clone();
+                translation.customize(row.message, now)?;
+                changed.push(translation);
+            }
+        }
+        self.repository.update_all(&changed).await?;
+        Ok(ImportResult {
+            updated: changed.len(),
+            unchanged: total - changed.len(),
+        })
     }
 
     /// Brings the stored catalogue in line with the shipped defaults: adds
@@ -93,9 +134,9 @@ impl<R: TranslationRepository> TranslationsService<R> {
 mod tests {
     use std::collections::BTreeMap;
 
-    use super::TranslationsService;
+    use super::{ImportResult, TranslationsService};
     use crate::translations::application::testing::InMemoryTranslations;
-    use crate::translations::domain::{Language, LocalizedText, TranslationsError};
+    use crate::translations::domain::{ImportedRow, Language, LocalizedText, TranslationsError};
 
     fn text(pl: &str, en: &str) -> LocalizedText {
         LocalizedText {
@@ -113,6 +154,58 @@ mod tests {
             .map(|(key, text)| ((*key).to_string(), text.clone()))
             .collect();
         TranslationsService::new(repository, defaults)
+    }
+
+    fn row(number: u32, key: &str, pl: &str, en: &str) -> ImportedRow {
+        ImportedRow {
+            number,
+            key: key.to_string(),
+            message: text(pl, en),
+        }
+    }
+
+    #[tokio::test]
+    async fn an_import_changes_the_texts_that_differ() {
+        let defaults = [("a", text("A", "A")), ("b", text("B", "B"))];
+        let service = service(&defaults, InMemoryTranslations::default());
+        service.synchronize().await.unwrap();
+
+        let result = service
+            .import(vec![row(2, "a", "Aa", "A"), row(3, "b", "B", "B")])
+            .await
+            .unwrap();
+
+        assert_eq!(
+            result,
+            ImportResult {
+                updated: 1,
+                unchanged: 1
+            }
+        );
+        let translations = service.list("").await.unwrap();
+        assert_eq!(translations[0].message, text("Aa", "A"));
+        assert!(translations[0].customized && !translations[1].customized);
+    }
+
+    #[tokio::test]
+    async fn one_error_keeps_the_whole_import_out() {
+        let defaults = [("a", text("A", "A")), ("b", text("B", "B"))];
+        let service = service(&defaults, InMemoryTranslations::default());
+        service.synchronize().await.unwrap();
+
+        let refused = service
+            .import(vec![row(2, "a", "Aa", "Aa"), row(3, "b", "{b", "B")])
+            .await;
+
+        assert!(matches!(refused, Err(TranslationsError::ImportRejected(rejections)) if rejections.len() == 1));
+        assert!(
+            service
+                .list("")
+                .await
+                .unwrap()
+                .iter()
+                .all(|translation| !translation.customized)
+        );
     }
 
     #[tokio::test]

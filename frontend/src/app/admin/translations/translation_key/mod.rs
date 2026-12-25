@@ -44,7 +44,7 @@ pub(crate) async fn translation(cx: &Cx) -> Result<impl View> {
     .into_iter()
     .find(|message| message.key == key)
     .ok_or_else(not_found)?;
-    let may_edit = current.may(Permission::TranslationsEdit);
+    let may_edit = current.may(Permission::TranslationsEdit) && !message.locked;
 
     Ok(view! {
         page_header(
@@ -58,7 +58,15 @@ pub(crate) async fn translation(cx: &Cx) -> Result<impl View> {
         card(
             card_header(
                 card_title(<h2 class="font-mono break-all">(message.key.as_str())</h2>)
-                card_description((texts.t("admin.translations.edit.description")))
+                card_description(
+                    (texts.t(
+                        if message.locked {
+                            "admin.translations.locked"
+                        } else {
+                            "admin.translations.edit.description"
+                        },
+                    ))
+                )
             )
             card_content(
                 <form

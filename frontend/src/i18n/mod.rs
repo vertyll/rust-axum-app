@@ -134,7 +134,13 @@ impl Texts {
 
     #[must_use]
     pub fn problem(&self, problem: &Problem) -> String {
-        self.format(&problem.code, &values_of(&problem.args))
+        self.message(&problem.code, &problem.args)
+    }
+
+    /// A message the back-end names, with the arguments it gives.
+    #[must_use]
+    pub fn message(&self, key: &str, args: &Map<String, serde_json::Value>) -> String {
+        self.format(key, &values_of(args))
     }
 
     #[must_use]

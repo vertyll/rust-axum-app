@@ -10,5 +10,8 @@ pub trait TranslationRepository: Clone + Send + Sync + 'static {
 
     fn update(&self, translation: &Translation) -> impl Future<Output = Result<(), TranslationsError>> + Send;
 
+    /// Updates every one of them, or none when one fails.
+    fn update_all(&self, translations: &[Translation]) -> impl Future<Output = Result<(), TranslationsError>> + Send;
+
     fn delete(&self, key: &str) -> impl Future<Output = Result<(), TranslationsError>> + Send;
 }

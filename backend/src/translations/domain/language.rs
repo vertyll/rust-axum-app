@@ -19,6 +19,25 @@ impl Language {
             Language::En => "en",
         }
     }
+
+    /// The forms a counted noun takes, as the plural rules of the Unicode
+    /// CLDR name them.
+    #[must_use]
+    pub fn plural_forms(self) -> &'static [&'static str] {
+        match self {
+            Language::Pl => &["one", "few", "many", "other"],
+            Language::En => &["one", "other"],
+        }
+    }
+
+    /// The forms an ordinal number takes, such as 1st, 2nd and 3rd.
+    #[must_use]
+    pub fn ordinal_forms(self) -> &'static [&'static str] {
+        match self {
+            Language::Pl => &["other"],
+            Language::En => &["one", "two", "few", "other"],
+        }
+    }
 }
 
 impl FromStr for Language {

@@ -33,6 +33,15 @@ impl TranslationRepository for InMemoryTranslations {
         Ok(())
     }
 
+    async fn update_all(&self, translations: &[Translation]) -> Result<(), TranslationsError> {
+        self.rows().extend(
+            translations
+                .iter()
+                .map(|translation| (translation.key.clone(), translation.clone())),
+        );
+        Ok(())
+    }
+
     async fn delete(&self, key: &str) -> Result<(), TranslationsError> {
         self.rows().remove(key);
         Ok(())

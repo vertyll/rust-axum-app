@@ -1,27 +1,53 @@
 pub(crate) mod api;
+pub(crate) mod import;
 pub(crate) mod translation_key;
 
 use topcoat::Result;
 use topcoat::context::Cx;
-use topcoat::router::{href, page};
+use topcoat::router::{href, page, query_params};
 use topcoat::runtime::{Event, Signal, shard, signal};
 use topcoat::view::{View, attributes, component, view};
 
-use self::api::{self as catalog, Translation};
+use self::api::{self as catalog, Rejection, Translation};
 use crate::auth::{Permission, require_permission};
-use crate::backend::BackendError;
+use crate::backend::{BackendError, proxy};
+use crate::components::alert::{alert, alert_description};
 use crate::components::badge::{BadgeVariant, badge};
+use crate::components::button::{ButtonSize, ButtonVariant, button, button_variants};
+use crate::components::data_table::data_table;
+use crate::components::feedback::problem_alert;
+use crate::components::field::{field_description, field_label};
 use crate::components::icon::{Icon, IconSize, icon};
 use crate::components::input::input;
 use crate::components::page_header::page_header;
 use crate::components::pagination::{DEFAULT_PAGE_SIZE, PageInfo, load_page, page_request, pagination};
-use crate::components::row_actions::{icon_link, icon_submit};
+use crate::components::row_actions::{icon_link, icon_note, icon_submit};
+use crate::components::table::{table_body, table_cell, table_head, table_header, table_row};
+use crate::forms::form_failure;
 use crate::i18n::{Lang, texts};
+
+/// What an import that has just been taken changed.
+#[query_params(error = bad_request)]
+struct ImportedQuery {
+    updated: Option<u32>,
+    unchanged: Option<u32>,
+}
 
 #[page]
 pub(crate) async fn translations(cx: &Cx) -> Result<impl View> {
-    require_permission(cx, Permission::TranslationsView).await?;
+    let current = require_permission(cx, Permission::TranslationsView).await?;
     let texts = texts(cx).await?;
+    let imported = topcoat::router::query_params::<ImportedQuery>(cx)?;
+    let summary = imported.updated.zip(imported.unchanged).map(|(updated, unchanged)| {
+        texts.t_with(
+            "admin.translations.spreadsheet.summary",
+            vec![
+                ("updated", i64::from(updated).into()),
+                ("unchanged", i64::from(unchanged).into()),
+            ],
+        )
+    });
+    let rejections = form_failure(cx).map_or_default(|failure| catalog::rejections(&failure.problem));
     let query = signal(cx, String::new);
     let page = signal(cx, || 1_usize);
     let page_size = signal(cx, || DEFAULT_PAGE_SIZE);
@@ -29,8 +55,32 @@ pub(crate) async fn translations(cx: &Cx) -> Result<impl View> {
     Ok(view! {
         page_header(
             title: texts.t("admin.translations.title"),
-            description: Some(texts.t("admin.translations.description"))
+            description: Some(texts.t("admin.translations.description")),
+            <a
+                href=(href!(
+                    proxy::api,
+                    proxy::rest: ["admin", "translations", "export"],
+                ))
+                class=(button_variants(ButtonVariant::Outline, ButtonSize::Md))
+            >
+                icon(name: Icon::ArrowDownTray, size: IconSize::Sm)
+                (texts.t("admin.translations.spreadsheet.export"))
+            </a>
         )
+        problem_alert()
+        if !rejections.is_empty() {
+            rejection_table(rejections: rejections)
+        }
+        if let Some(summary) = summary {
+            alert(
+                attrs: attributes! { role="status" class="mb-6" },
+                icon(name: Icon::Check, size: IconSize::Sm)
+                alert_description((summary))
+            )
+        }
+        if current.may(Permission::TranslationsEdit) {
+            import_form()
+        }
         <div class="mb-6 rounded-lg border border-border bg-card px-4 py-3">
             <label for="filter" class="mb-2 block text-sm font-medium">
                 (texts.t("admin.translations.filter"))
@@ -56,6 +106,88 @@ pub(crate) async fn translations(cx: &Cx) -> Result<impl View> {
             </div>
         </div>
         message_list(query: $(query.get()), page: page, page_size: page_size)
+    })
+}
+
+#[component]
+async fn import_form(cx: &Cx) -> Result<impl View> {
+    let texts = texts(cx).await?;
+    Ok(view! {
+        <form
+            method="post"
+            action=(href!(import::import_translations))
+            enctype="multipart/form-data"
+            class="mb-6 flex flex-col gap-2 rounded-lg border border-border bg-card p-4"
+        >
+            field_label(
+                attrs: attributes! { for="file" },
+                (texts.t("admin.translations.spreadsheet.file"))
+            )
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
+                input(
+                    attrs: attributes! {
+                        id="file"
+                        name="file"
+                        type="file"
+                        accept=".xlsx"
+                        required=""
+                        class="sm:flex-1"
+                    }
+                )
+                button(
+                    attrs: attributes! { type="submit" class="shrink-0" },
+                    icon(name: Icon::ArrowUpTray, size: IconSize::Sm)
+                    (texts.t("admin.translations.spreadsheet.import"))
+                )
+            </div>
+            field_description((texts.t("admin.translations.spreadsheet.hint")))
+        </form>
+    })
+}
+
+/// Everything wrong with the sheet just refused, so it is corrected once.
+#[component]
+async fn rejection_table(cx: &Cx, rejections: Vec<Rejection>) -> Result<impl View> {
+    let texts = texts(cx).await?;
+    Ok(view! {
+        <section class="mb-6 flex flex-col gap-3">
+            <p class="text-sm text-muted-foreground">
+                (texts.t("admin.translations.spreadsheet.rejected_hint"))
+            </p>
+            data_table(
+                table_header(
+                    table_row(
+                        table_head(
+                            (texts.t("admin.translations.spreadsheet.column.row"))
+                        )
+                        table_head(
+                            (texts.t("admin.translations.spreadsheet.column.key"))
+                        )
+                        table_head(
+                            (texts.t("admin.translations.spreadsheet.column.language"))
+                        )
+                        table_head(
+                            (texts.t("admin.translations.spreadsheet.column.reason"))
+                        )
+                    )
+                )
+                table_body(
+                    for rejection in rejections {
+                        table_row(
+                            table_cell((rejection.row))
+                            table_cell(
+                                attrs: attributes! { class="font-mono" },
+                                (rejection.key.as_str())
+                            )
+                            table_cell((rejection.language.as_deref().unwrap_or("–")))
+                            table_cell(
+                                (texts.message(&rejection.code, &rejection.args))
+                            )
+                        )
+                    }
+                )
+            )
+        </section>
     })
 }
 
@@ -98,6 +230,7 @@ pub(crate) async fn message_list(
 #[component]
 async fn message_card(cx: &Cx, message: Translation, may_edit: bool) -> Result<impl View> {
     let texts = texts(cx).await?;
+    let may_edit = may_edit && !message.locked;
     let edit = href!(
         translation_key::translation,
         translation_key::translation_key: &message.key,
@@ -130,6 +263,12 @@ async fn message_card(cx: &Cx, message: Translation, may_edit: bool) -> Result<i
                                 label: texts.t("admin.translations.edit.reset")
                             )
                         }
+                    }
+                    if message.locked {
+                        icon_note(
+                            name: Icon::LockClosed,
+                            label: texts.t("admin.translations.locked")
+                        )
                     }
                     if may_edit {
                         icon_link(

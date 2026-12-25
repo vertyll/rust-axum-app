@@ -11,6 +11,16 @@ pub struct LocalizedText {
 }
 
 impl LocalizedText {
+    pub const MAX_LENGTH: usize = 2000;
+
+    #[must_use]
+    pub fn trimmed(&self) -> Self {
+        Self {
+            pl: self.pl.trim().to_string(),
+            en: self.en.trim().to_string(),
+        }
+    }
+
     #[must_use]
     pub fn get(&self, language: Language) -> &str {
         match language {
@@ -31,7 +41,17 @@ pub struct Translation {
     pub updated_at: Timestamp,
 }
 
+/// The terms of use, the privacy policy and the dates of both, which change
+/// only in the code.
+const LEGAL_TEXTS: &str = "legal.";
+
 impl Translation {
+    /// Whether nobody may word the message differently, not even an admin.
+    #[must_use]
+    pub fn is_locked(&self) -> bool {
+        self.key.starts_with(LEGAL_TEXTS)
+    }
+
     /// Whether the key or the text in either language holds `needle`, which
     /// is lower case; an empty one is in every message.
     #[must_use]
@@ -53,11 +73,15 @@ impl Translation {
     }
 
     /// Replaces the message after checking every language parses and uses
-    /// only the arguments its default uses.
+    /// only the arguments its default uses. The default itself is no override.
     pub fn customize(&mut self, message: LocalizedText, now: Timestamp) -> Result<(), TranslationsError> {
+        self.require_unlocked()?;
         for language in Language::ALL {
             let used =
                 icu::placeholders(message.get(language)).ok_or(TranslationsError::InvalidMessage { language })?;
+            if let Some(forms) = icu::required_plural_forms(message.get(language), language) {
+                return Err(TranslationsError::IncompletePlural { language, forms });
+            }
             let known = icu::placeholders(self.default.get(language)).unwrap_or_default();
             if let Some(name) = used.difference(&known).next() {
                 return Err(TranslationsError::UnknownPlaceholder {
@@ -66,30 +90,41 @@ impl Translation {
                 });
             }
         }
+        self.customized = message != self.default;
         self.message = message;
-        self.customized = true;
         self.updated_at = now;
         Ok(())
     }
 
-    pub fn reset(&mut self, now: Timestamp) {
+    pub fn reset(&mut self, now: Timestamp) -> Result<(), TranslationsError> {
+        self.require_unlocked()?;
         self.message = self.default.clone();
         self.customized = false;
         self.updated_at = now;
+        Ok(())
     }
 
-    /// Adopts a new shipped default; an admin's override survives it.
-    /// Returns whether anything changed.
+    /// Adopts a new shipped default; an admin's override survives it, unless
+    /// the message has been locked since. Returns whether anything changed.
     pub fn refresh_default(&mut self, default: &LocalizedText, now: Timestamp) -> bool {
-        if &self.default == default {
+        let loses_override = self.customized && self.is_locked();
+        if &self.default == default && !loses_override {
             return false;
         }
         self.default = default.clone();
-        if !self.customized {
+        if !self.customized || loses_override {
             self.message = default.clone();
+            self.customized = false;
         }
         self.updated_at = now;
         true
+    }
+
+    fn require_unlocked(&self) -> Result<(), TranslationsError> {
+        if self.is_locked() {
+            return Err(TranslationsError::Locked);
+        }
+        Ok(())
     }
 }
 
@@ -131,6 +166,20 @@ mod tests {
     }
 
     #[test]
+    fn a_message_equal_to_the_default_is_no_override() {
+        let mut translation = password_rule();
+
+        translation
+            .customize(text("Za krótkie", "Too short"), Timestamp::UNIX_EPOCH)
+            .unwrap();
+        translation
+            .customize(translation.default.clone(), Timestamp::UNIX_EPOCH)
+            .unwrap();
+
+        assert!(!translation.customized);
+    }
+
+    #[test]
     fn customize_rejects_broken_syntax_and_unknown_arguments() {
         let mut translation = password_rule();
 
@@ -149,6 +198,34 @@ mod tests {
     }
 
     #[test]
+    fn a_legal_text_is_changed_by_nobody() {
+        let default = text("Regulamin", "Terms");
+        let mut terms = Translation::new("legal.terms.title".to_string(), default.clone(), Timestamp::UNIX_EPOCH);
+
+        assert_eq!(
+            terms.customize(text("Inny", "Other"), Timestamp::UNIX_EPOCH),
+            Err(TranslationsError::Locked)
+        );
+        assert_eq!(terms.reset(Timestamp::UNIX_EPOCH), Err(TranslationsError::Locked));
+        assert_eq!(terms.message, default);
+    }
+
+    #[test]
+    fn a_text_locked_since_it_was_changed_goes_back_to_its_default() {
+        let default = text("Regulamin", "Terms");
+        let mut terms = Translation {
+            message: text("Inny", "Other"),
+            customized: true,
+            ..Translation::new("legal.terms.title".to_string(), default.clone(), Timestamp::UNIX_EPOCH)
+        };
+
+        assert!(terms.refresh_default(&default, Timestamp::UNIX_EPOCH));
+        assert_eq!(terms.message, default);
+        assert!(!terms.customized);
+        assert!(!terms.refresh_default(&default, Timestamp::UNIX_EPOCH));
+    }
+
+    #[test]
     fn new_default_keeps_an_override_and_reset_restores_the_default() {
         let mut translation = password_rule();
         translation.customize(text("A", "B"), Timestamp::UNIX_EPOCH).unwrap();
@@ -156,7 +233,7 @@ mod tests {
         assert!(translation.refresh_default(&text("C", "D"), Timestamp::UNIX_EPOCH));
         assert_eq!(translation.message, text("A", "B"));
 
-        translation.reset(Timestamp::UNIX_EPOCH);
+        translation.reset(Timestamp::UNIX_EPOCH).unwrap();
         assert_eq!(translation.message, text("C", "D"));
         assert!(!translation.customized);
     }

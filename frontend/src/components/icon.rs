@@ -34,6 +34,7 @@ pub enum Icon {
     XMark,
     ArrowUpTray,
     Plus,
+    LockClosed,
 }
 
 impl Icon {
@@ -66,6 +67,7 @@ impl Icon {
             Icon::XMark => icons::X_MARK,
             Icon::ArrowUpTray => icons::ARROW_UP_TRAY,
             Icon::Plus => icons::PLUS,
+            Icon::LockClosed => icons::LOCK_CLOSED,
         }
     }
 }

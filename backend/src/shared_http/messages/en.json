@@ -4,6 +4,6 @@
   "errors.not_found": "Resource not found",
   "errors.timeout": "The server did not answer in time",
   "errors.validation": "Validation error",
-  "pagination.validators.size.range": "A page holds {min} to {max} items.",
+  "pagination.validators.size.range": "A page holds {min} to {max, plural, one {# item} other {# items}}.",
   "validation.invalid": "Invalid value"
 }

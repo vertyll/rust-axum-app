@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use anyhow::{Context as _, bail};
 
 use crate::shared_kernel::messages::Messages;
-use crate::translations::domain::{LocalizedText, icu};
+use crate::translations::domain::{Language, LocalizedText, icu};
 
 /// # Errors
 ///
@@ -39,8 +39,8 @@ fn merge(messages: &Messages) -> anyhow::Result<BTreeMap<String, LocalizedText>>
         let Some(en_message) = en.remove(&key) else {
             bail!("{owner}: en.json lacks {key}");
         };
-        for message in [&pl_message, &en_message] {
-            if icu::placeholders(message).is_none() {
+        for (language, message) in [(Language::Pl, &pl_message), (Language::En, &en_message)] {
+            if icu::placeholders(message).is_none() || icu::required_plural_forms(message, language).is_some() {
                 bail!("{owner}: {key} is not valid ICU MessageFormat: {message}");
             }
         }

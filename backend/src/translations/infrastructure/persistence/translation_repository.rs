@@ -69,6 +69,26 @@ impl TranslationRepository for ToastyTranslationRepository {
         Ok(())
     }
 
+    async fn update_all(&self, translations: &[Translation]) -> Result<(), TranslationsError> {
+        let mut db = self.db.clone();
+        let mut tx = db.transaction().await.map_err(persistence)?;
+
+        for translation in translations {
+            toasty::update!(TranslationRecord::filter_by_message_key(translation.key.clone()) {
+                message_pl: translation.message.pl.clone(),
+                message_en: translation.message.en.clone(),
+                default_pl: translation.default.pl.clone(),
+                default_en: translation.default.en.clone(),
+                customized: translation.customized,
+            })
+            .exec(&mut tx)
+            .await
+            .map_err(persistence)?;
+        }
+
+        tx.commit().await.map_err(persistence)
+    }
+
     async fn delete(&self, key: &str) -> Result<(), TranslationsError> {
         let mut db = self.db.clone();
 

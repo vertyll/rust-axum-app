@@ -4,6 +4,6 @@
   "errors.not_found": "Nie znaleziono zasobu",
   "errors.timeout": "Serwer nie odpowiedział na czas",
   "errors.validation": "Błąd walidacji",
-  "pagination.validators.size.range": "Strona mieści od {min} do {max} elementów.",
+  "pagination.validators.size.range": "Strona mieści od {min} do {max, plural, one {# elementu} few {# elementów} many {# elementów} other {# elementu}}.",
   "validation.invalid": "Nieprawidłowa wartość"
 }
