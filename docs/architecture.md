@@ -102,8 +102,8 @@ to 100 and 20 by default; a size out of range is a validation problem. They answ
 Files and accounts, which grow with use, are paged by the database, with `LIMIT`, `OFFSET` and a count; the newest files
 come first, accounts in the order they were mirrored. Roles and messages, bounded by the code and the configuration, are
 paged in memory, and `/api/admin/translations` also takes `q`, which keeps the messages whose key or text, in either
-language, holds it. `PageRequest` and `PageResult` are in `shared_kernel`, `PageQuery` and `PageResponse` in
-`shared_http`.
+language, holds it, and `missing=true`, which keeps those without a text in one of the languages. `PageRequest` and
+`PageResult` are in `shared_kernel`, `PageQuery` and `PageResponse` in `shared_http`.
 
 ## Errors are message keys
 
