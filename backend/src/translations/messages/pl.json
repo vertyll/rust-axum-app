@@ -8,13 +8,14 @@
   "translations.errors.import_plural_forms": "Odmiana musi mieć formy: {forms}",
   "translations.errors.import_rejected": "Nic nie zaimportowano: plik ma {count, plural, one {# błąd} few {# błędy} many {# błędów} other {# błędu}}",
   "translations.errors.import_too_long": "Tekst jest dłuższy niż {max, number} znaków",
-  "translations.errors.import_unknown_key": "Nie ma takiego klucza, a import zmienia tylko istniejące teksty",
+  "translations.errors.import_unknown_key": "Nie ma takiego klucza, a import nie dodaje nowych",
   "translations.errors.import_unknown_placeholders": "Nieznane parametry: {placeholders}",
+  "translations.errors.empty_message": "Tekst nie może być pusty",
   "translations.errors.invalid_message": "Komunikat nie jest poprawnym formatem ICU MessageFormat",
   "translations.errors.locked": "Tego tekstu nie można zmienić",
   "translations.errors.not_found": "Nie znaleziono tłumaczenia",
   "translations.errors.plural_forms": "Odmiana musi mieć formy: {forms}",
   "translations.errors.unknown_language": "Nieobsługiwany język",
   "translations.errors.unknown_placeholder": "Komunikat używa nieznanego argumentu {name}",
-  "translations.validators.message.length": "Komunikat musi mieć od {min} do {max, plural, one {# znaku} few {# znaków} many {# znaków} other {# znaku}}"
+  "translations.validators.message.length": "Komunikat może mieć co najwyżej {max, plural, one {# znak} few {# znaki} many {# znaków} other {# znaku}}"
 }

@@ -5,9 +5,9 @@ use crate::translations::domain::LocalizedText;
 
 #[derive(Debug, Deserialize, Validate)]
 pub struct TranslationRequest {
-    #[validate(length(min = 1, max = 2000, message = "translations.validators.message.length"))]
+    #[validate(length(max = 2000, message = "translations.validators.message.length"))]
     pub pl: String,
-    #[validate(length(min = 1, max = 2000, message = "translations.validators.message.length"))]
+    #[validate(length(max = 2000, message = "translations.validators.message.length"))]
     pub en: String,
 }
 
@@ -28,9 +28,9 @@ mod tests {
     use super::TranslationRequest;
 
     #[test]
-    fn blank_message_is_rejected() {
+    fn a_text_longer_than_the_limit_is_refused() {
         let request = TranslationRequest {
-            pl: String::new(),
+            pl: "a".repeat(2001),
             en: "ok".to_string(),
         };
 

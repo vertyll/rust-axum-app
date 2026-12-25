@@ -32,20 +32,21 @@ impl<R: TranslationRepository> TranslationsService<R> {
         let translations = self.repository.find_all().await?;
         Ok(translations
             .into_iter()
+            .filter(|translation| translation.message.has(language))
             .map(|translation| (translation.key, translation.message.get(language).to_string()))
             .collect())
     }
 
     /// Every message whose key or text, in either language, holds `filter`,
     /// whatever the case, by key.
-    pub async fn list(&self, filter: &str) -> Result<Vec<Translation>, TranslationsError> {
+    pub async fn list(&self, filter: &str, only_missing: bool) -> Result<Vec<Translation>, TranslationsError> {
         let filter = filter.trim().to_lowercase();
         let mut translations: Vec<Translation> = self
             .repository
             .find_all()
             .await?
             .into_iter()
-            .filter(|translation| translation.mentions(&filter))
+            .filter(|translation| translation.mentions(&filter) && (!only_missing || translation.lacks_a_text()))
             .collect();
         translations.sort_by(|left, right| left.key.cmp(&right.key));
         Ok(translations)
@@ -182,7 +183,7 @@ mod tests {
                 unchanged: 1
             }
         );
-        let translations = service.list("").await.unwrap();
+        let translations = service.list("", false).await.unwrap();
         assert_eq!(translations[0].message, text("Aa", "A"));
         assert!(translations[0].customized && !translations[1].customized);
     }
@@ -200,7 +201,7 @@ mod tests {
         assert!(matches!(refused, Err(TranslationsError::ImportRejected(rejections)) if rejections.len() == 1));
         assert!(
             service
-                .list("")
+                .list("", false)
                 .await
                 .unwrap()
                 .iter()
@@ -244,6 +245,21 @@ mod tests {
         assert_eq!(
             translations.catalogue(Language::En).await.unwrap()["greeting"],
             "Hi {name}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_text_a_language_lacks_is_left_out_of_its_catalogue_and_found_by_the_list() {
+        let defaults = [("both", text("Oba", "Both")), ("one", text("", "One"))];
+        let translations = service(&defaults, InMemoryTranslations::default());
+        translations.synchronize().await.unwrap();
+
+        assert_eq!(translations.catalogue(Language::Pl).await.unwrap().len(), 1);
+        assert_eq!(translations.catalogue(Language::En).await.unwrap().len(), 2);
+        let missing = translations.list("", true).await.unwrap();
+        assert_eq!(
+            missing.iter().map(|found| found.key.as_str()).collect::<Vec<_>>(),
+            ["one"]
         );
     }
 

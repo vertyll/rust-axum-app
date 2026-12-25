@@ -11,6 +11,8 @@ pub enum TranslationsError {
     Locked,
     #[error("unknown language")]
     UnknownLanguage,
+    #[error("{language} message is empty")]
+    EmptyMessage { language: Language },
     #[error("{language} message is not valid ICU MessageFormat")]
     InvalidMessage { language: Language },
     #[error("{language} message must have the plural forms {}", forms.join(", "))]

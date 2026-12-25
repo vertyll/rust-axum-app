@@ -1,8 +1,8 @@
-//! The default catalogue: the messages every module ships, merged. Both
-//! languages of each must list exactly the same keys, and no key may be
-//! shipped twice.
+//! The default catalogue: the messages every module ships, merged. A key may
+//! have a text in one language only, and an administrator fills in the other;
+//! no key may be shipped twice.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::{Context as _, bail};
 
@@ -11,8 +11,8 @@ use crate::translations::domain::{Language, LocalizedText, icu};
 
 /// # Errors
 ///
-/// When a file is not a JSON object of valid ICU messages, a key is missing
-/// from one language, or two owners ship the same key.
+/// When a file is not a JSON object of valid ICU messages, a key has no text in
+/// any language, or two owners ship the same key.
 pub fn shipped(all: &[Messages]) -> anyhow::Result<BTreeMap<String, LocalizedText>> {
     let mut catalogue = BTreeMap::new();
     let mut owners: BTreeMap<String, &str> = BTreeMap::new();
@@ -29,31 +29,28 @@ pub fn shipped(all: &[Messages]) -> anyhow::Result<BTreeMap<String, LocalizedTex
 
 fn merge(messages: &Messages) -> anyhow::Result<BTreeMap<String, LocalizedText>> {
     let owner = messages.owner;
-    let pl: BTreeMap<String, String> =
+    let mut pl: BTreeMap<String, String> =
         serde_json::from_str(messages.pl).with_context(|| format!("{owner}: pl.json"))?;
     let mut en: BTreeMap<String, String> =
         serde_json::from_str(messages.en).with_context(|| format!("{owner}: en.json"))?;
 
+    let keys: BTreeSet<String> = pl.keys().chain(en.keys()).cloned().collect();
     let mut merged = BTreeMap::new();
-    for (key, pl_message) in pl {
-        let Some(en_message) = en.remove(&key) else {
-            bail!("{owner}: en.json lacks {key}");
+    for key in keys {
+        let text = LocalizedText {
+            pl: pl.remove(&key).unwrap_or_default(),
+            en: en.remove(&key).unwrap_or_default(),
         };
-        for (language, message) in [(Language::Pl, &pl_message), (Language::En, &en_message)] {
+        if !Language::ALL.into_iter().any(|language| text.has(language)) {
+            bail!("{owner}: {key} has no text");
+        }
+        for language in Language::ALL {
+            let message = text.get(language);
             if icu::placeholders(message).is_none() || icu::required_plural_forms(message, language).is_some() {
                 bail!("{owner}: {key} is not valid ICU MessageFormat: {message}");
             }
         }
-        merged.insert(
-            key,
-            LocalizedText {
-                pl: pl_message,
-                en: en_message,
-            },
-        );
-    }
-    if let Some(key) = en.keys().next() {
-        bail!("{owner}: pl.json lacks {key}");
+        merged.insert(key, text);
     }
     Ok(merged)
 }
@@ -90,9 +87,23 @@ mod tests {
     }
 
     #[test]
-    fn a_key_missing_from_one_language_is_refused() {
-        let partial = Messages { en: "{}", ..GREETING };
+    fn a_key_with_a_text_in_one_language_is_taken_with_the_other_empty() {
+        let partial = Messages { pl: "{}", ..GREETING };
 
-        assert!(shipped(&[partial]).is_err());
+        let catalogue = shipped(&[partial]).unwrap();
+
+        assert_eq!(catalogue["greeting.hello"].pl, "");
+        assert_eq!(catalogue["greeting.hello"].en, "Hello {name}");
+    }
+
+    #[test]
+    fn a_key_without_any_text_is_refused() {
+        let blank = Messages {
+            pl: r#"{"greeting.hello": ""}"#,
+            en: "{}",
+            ..GREETING
+        };
+
+        assert!(shipped(&[blank]).is_err());
     }
 }

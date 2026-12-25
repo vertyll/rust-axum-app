@@ -14,6 +14,7 @@ use crate::backend::{BackendError, proxy};
 use crate::components::alert::{alert, alert_description};
 use crate::components::badge::{BadgeVariant, badge};
 use crate::components::button::{ButtonSize, ButtonVariant, button, button_variants};
+use crate::components::checkbox::checkbox;
 use crate::components::data_table::data_table;
 use crate::components::feedback::problem_alert;
 use crate::components::field::{field_description, field_label};
@@ -49,6 +50,7 @@ pub(crate) async fn translations(cx: &Cx) -> Result<impl View> {
     });
     let rejections = form_failure(cx).map_or_default(|failure| catalog::rejections(&failure.problem));
     let query = signal(cx, String::new);
+    let only_missing = signal(cx, || false);
     let page = signal(cx, || 1_usize);
     let page_size = signal(cx, || DEFAULT_PAGE_SIZE);
 
@@ -104,8 +106,25 @@ pub(crate) async fn translations(cx: &Cx) -> Result<impl View> {
                     }
                 )
             </div>
+            <label class="mt-3 flex w-fit items-center gap-2 text-sm">
+                checkbox(
+                    attrs: attributes! {
+                        autocomplete="off"
+                        @change=$(|e: Event| {
+                            only_missing.set(e.target.checked);
+                            page.set(1);
+                        })
+                    }
+                )
+                (texts.t("admin.translations.only_missing"))
+            </label>
         </div>
-        message_list(query: $(query.get()), page: page, page_size: page_size)
+        message_list(
+            query: $(query.get()),
+            only_missing: $(only_missing.get()),
+            page: page,
+            page_size: page_size
+        )
     })
 }
 
@@ -198,6 +217,7 @@ async fn rejection_table(cx: &Cx, rejections: Vec<Rejection>) -> Result<impl Vie
 pub(crate) async fn message_list(
     cx: &Cx,
     query: String,
+    only_missing: bool,
     page: Signal<usize>,
     page_size: Signal<usize>,
 ) -> Result<impl View> {
@@ -205,7 +225,7 @@ pub(crate) async fn message_list(
     let texts = texts(cx).await?;
     let may_edit = current.may(Permission::TranslationsEdit);
     let request = page_request(page.get(), page_size.get());
-    let paged = load_page(request, |request| catalog::list(cx, &query, request))
+    let paged = load_page(request, |request| catalog::list(cx, &query, only_missing, request))
         .await
         .map_err(BackendError::into_page_error)?;
 
@@ -289,12 +309,29 @@ async fn message_card(cx: &Cx, message: Translation, may_edit: bool) -> Result<i
                 <dt class="text-xs font-semibold text-muted-foreground uppercase">
                     (Lang::Pl.code())
                 </dt>
-                <dd lang="pl" class="break-words">(message.message.pl.as_str())</dd>
+                message_text(lang: Lang::Pl, text: &message.message.pl)
                 <dt class="text-xs font-semibold text-muted-foreground uppercase">
                     (Lang::En.code())
                 </dt>
-                <dd lang="en" class="break-words">(message.message.en.as_str())</dd>
+                message_text(lang: Lang::En, text: &message.message.en)
             </dl>
         </li>
+    })
+}
+
+#[component]
+async fn message_text(cx: &Cx, lang: Lang, text: &str) -> Result<impl View> {
+    let texts = texts(cx).await?;
+    Ok(view! {
+        if text.trim().is_empty() {
+            <dd>
+                badge(
+                    variant: BadgeVariant::Outline,
+                    (texts.t("admin.translations.missing"))
+                )
+            </dd>
+        } else {
+            <dd lang=(lang.code()) class="break-words">(text)</dd>
+        }
     })
 }

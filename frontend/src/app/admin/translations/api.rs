@@ -58,10 +58,16 @@ pub fn rejections(problem: &Problem) -> Vec<Rejection> {
         .unwrap_or_default()
 }
 
-pub async fn list(cx: &Cx, filter: &str, request: PageRequest) -> Result<Page<Translation>, BackendError> {
+pub async fn list(
+    cx: &Cx,
+    filter: &str,
+    only_missing: bool,
+    request: PageRequest,
+) -> Result<Page<Translation>, BackendError> {
     let query = backend::request(cx, Method::GET, "/api/admin/translations")
         .query(&request)
-        .query(&[("q", filter)]);
+        .query(&[("q", filter)])
+        .query(&[("missing", only_missing)]);
     backend::json(cx, query).await
 }
 

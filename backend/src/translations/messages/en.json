@@ -8,13 +8,14 @@
   "translations.errors.import_plural_forms": "A plural must have the forms: {forms}",
   "translations.errors.import_rejected": "Nothing was imported: the file has {count, plural, one {# error} other {# errors}}",
   "translations.errors.import_too_long": "The text is longer than {max, number} characters",
-  "translations.errors.import_unknown_key": "There is no such key, and an import only changes existing texts",
+  "translations.errors.import_unknown_key": "There is no such key, and an import adds none",
   "translations.errors.import_unknown_placeholders": "Unknown placeholders: {placeholders}",
+  "translations.errors.empty_message": "The text cannot be empty",
   "translations.errors.invalid_message": "The message is not valid ICU MessageFormat",
   "translations.errors.locked": "This text cannot be changed",
   "translations.errors.not_found": "Translation not found",
   "translations.errors.plural_forms": "A plural must have the forms: {forms}",
   "translations.errors.unknown_language": "Unsupported language",
   "translations.errors.unknown_placeholder": "The message uses unknown argument {name}",
-  "translations.validators.message.length": "The message must have {min} to {max, plural, one {# character} other {# characters}}"
+  "translations.validators.message.length": "The message may have at most {max, plural, one {# character} other {# characters}}"
 }

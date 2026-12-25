@@ -33,6 +33,7 @@ pub(crate) async fn translation(cx: &Cx) -> Result<impl View> {
     let message = catalog::list(
         cx,
         &key,
+        false,
         PageRequest {
             page: 0,
             size: MAX_PAGE_SIZE,
@@ -124,6 +125,7 @@ async fn message_field(cx: &Cx, texts: &Texts, message: &Translation, lang: Lang
         Lang::En => ("en", "layout.language.en", &message.message.en, &message.default.en),
     };
     let value = typed_or(cx, name, current);
+    let has_default = !default.trim().is_empty();
     Ok(view! {
         field(
             field_label(attrs: attributes! { for=(name) }, (texts.t(label_key)))
@@ -133,16 +135,20 @@ async fn message_field(cx: &Cx, texts: &Texts, message: &Translation, lang: Lang
                     name=(name)
                     lang=(name)
                     rows="3"
-                    required=""
+                    required=(has_default)
                     maxlength="2000"
                 },
                 (value)
             )
             field_description(
-                (texts.t_with(
-                    "admin.translations.edit.default",
-                    vec![("text", default.clone().into())],
-                ))
+                (if has_default {
+                    texts.t_with(
+                        "admin.translations.edit.default",
+                        vec![("text", default.clone().into())],
+                    )
+                } else {
+                    texts.t("admin.translations.edit.no_default")
+                })
             )
             field_errors(name: name)
         )

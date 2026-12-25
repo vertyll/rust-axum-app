@@ -84,7 +84,11 @@ fn reasons(translation: &Translation, language: Language, message: &str) -> Vec<
         return vec![RejectionReason::Locked];
     }
     if message.is_empty() {
-        return vec![RejectionReason::EmptyMessage];
+        return if translation.default.has(language) {
+            vec![RejectionReason::EmptyMessage]
+        } else {
+            Vec::new()
+        };
     }
     if message.chars().count() > LocalizedText::MAX_LENGTH {
         return vec![RejectionReason::TooLong];
@@ -92,8 +96,7 @@ fn reasons(translation: &Translation, language: Language, message: &str) -> Vec<
     let Some(used) = icu::placeholders(message) else {
         return vec![RejectionReason::InvalidMessage];
     };
-    let known = icu::placeholders(translation.default.get(language)).unwrap_or_default();
-    let names: BTreeSet<String> = used.difference(&known).cloned().collect();
+    let names: BTreeSet<String> = used.difference(&translation.default.placeholders()).cloned().collect();
     let plural = icu::required_plural_forms(message, language).map(|forms| RejectionReason::IncompletePlural { forms });
     let unknown = (!names.is_empty()).then_some(RejectionReason::UnknownPlaceholders { names });
     plural.into_iter().chain(unknown).collect()
@@ -145,6 +148,24 @@ mod tests {
         ];
 
         assert_eq!(rejections(&rows, &stored()), []);
+    }
+
+    #[test]
+    fn a_text_without_a_default_may_be_filled_in_or_left_empty() {
+        let greeting = Translation::new("greeting".to_string(), text("", "Hi {name}"), Timestamp::UNIX_EPOCH);
+        let stored = BTreeMap::from([(greeting.key.clone(), greeting)]);
+
+        assert_eq!(rejections(&[row(2, "greeting", "", "Hi {name}")], &stored), []);
+        assert_eq!(
+            rejections(&[row(2, "greeting", "Cześć {name}", "Hi {name}")], &stored),
+            []
+        );
+        assert_eq!(
+            rejections(&[row(2, "greeting", "Cześć {imie}", "Hi {name}")], &stored)[0].reason,
+            RejectionReason::UnknownPlaceholders {
+                names: BTreeSet::from(["imie".to_string()])
+            }
+        );
     }
 
     #[test]

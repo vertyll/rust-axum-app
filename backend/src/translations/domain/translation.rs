@@ -1,9 +1,13 @@
+use std::collections::BTreeSet;
+
 use jiff::Timestamp;
 
 use super::error::TranslationsError;
 use super::icu;
 use super::language::Language;
 
+/// A text in each language; an empty one is missing, and readers see its key
+/// until somebody fills it in.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LocalizedText {
     pub pl: String,
@@ -26,6 +30,31 @@ impl LocalizedText {
         match language {
             Language::Pl => &self.pl,
             Language::En => &self.en,
+        }
+    }
+
+    #[must_use]
+    pub fn has(&self, language: Language) -> bool {
+        !self.get(language).trim().is_empty()
+    }
+
+    /// The code fills in the same ones whatever the language, so those of both
+    /// are known in each.
+    #[must_use]
+    pub fn placeholders(&self) -> BTreeSet<String> {
+        Language::ALL
+            .into_iter()
+            .filter_map(|language| icu::placeholders(self.get(language)))
+            .flatten()
+            .collect()
+    }
+
+    #[must_use]
+    fn replacing_defaults(&self, old: &Self, new: &Self) -> Self {
+        let follow = |text: &String, old: &String, new: &String| if text == old { new } else { text }.clone();
+        Self {
+            pl: follow(&self.pl, &old.pl, &new.pl),
+            en: follow(&self.en, &old.en, &new.en),
         }
     }
 }
@@ -62,6 +91,11 @@ impl Translation {
     }
 
     #[must_use]
+    pub fn lacks_a_text(&self) -> bool {
+        Language::ALL.into_iter().any(|language| !self.message.has(language))
+    }
+
+    #[must_use]
     pub fn new(key: String, default: LocalizedText, now: Timestamp) -> Self {
         Self {
             key,
@@ -73,16 +107,20 @@ impl Translation {
     }
 
     /// Replaces the message after checking every language parses and uses
-    /// only the arguments its default uses. The default itself is no override.
+    /// only the arguments its defaults use. The default itself is no override,
+    /// and only a text without a default may be left empty.
     pub fn customize(&mut self, message: LocalizedText, now: Timestamp) -> Result<(), TranslationsError> {
         self.require_unlocked()?;
+        let known = self.default.placeholders();
         for language in Language::ALL {
+            if self.default.has(language) && !message.has(language) {
+                return Err(TranslationsError::EmptyMessage { language });
+            }
             let used =
                 icu::placeholders(message.get(language)).ok_or(TranslationsError::InvalidMessage { language })?;
             if let Some(forms) = icu::required_plural_forms(message.get(language), language) {
                 return Err(TranslationsError::IncompletePlural { language, forms });
             }
-            let known = icu::placeholders(self.default.get(language)).unwrap_or_default();
             if let Some(name) = used.difference(&known).next() {
                 return Err(TranslationsError::UnknownPlaceholder {
                     language,
@@ -104,18 +142,21 @@ impl Translation {
         Ok(())
     }
 
-    /// Adopts a new shipped default; an admin's override survives it, unless
-    /// the message has been locked since. Returns whether anything changed.
+    /// Adopts a new shipped default; an admin's override survives it, in its
+    /// language alone, unless the message has been locked since. Returns
+    /// whether anything changed.
     pub fn refresh_default(&mut self, default: &LocalizedText, now: Timestamp) -> bool {
         let loses_override = self.customized && self.is_locked();
         if &self.default == default && !loses_override {
             return false;
         }
+        self.message = if loses_override {
+            default.clone()
+        } else {
+            self.message.replacing_defaults(&self.default, default)
+        };
         self.default = default.clone();
-        if !self.customized || loses_override {
-            self.message = default.clone();
-            self.customized = false;
-        }
+        self.customized = self.message != self.default;
         self.updated_at = now;
         true
     }
@@ -195,6 +236,30 @@ mod tests {
             })
         );
         assert!(!translation.customized);
+    }
+
+    #[test]
+    fn a_text_without_a_default_is_filled_in_with_the_arguments_of_the_other_language() {
+        let mut greeting = Translation::new("greeting".to_string(), text("", "Hi {name}"), Timestamp::UNIX_EPOCH);
+
+        assert_eq!(
+            greeting.customize(text("Cześć {imie}", "Hi {name}"), Timestamp::UNIX_EPOCH),
+            Err(TranslationsError::UnknownPlaceholder {
+                language: Language::Pl,
+                name: "imie".to_string()
+            })
+        );
+        assert_eq!(
+            greeting.customize(text("Cześć {name}", " "), Timestamp::UNIX_EPOCH),
+            Err(TranslationsError::EmptyMessage { language: Language::En })
+        );
+        greeting
+            .customize(text("Cześć {name}", "Hi {name}"), Timestamp::UNIX_EPOCH)
+            .unwrap();
+
+        assert!(greeting.refresh_default(&text("", "Hello {name}"), Timestamp::UNIX_EPOCH));
+        assert_eq!(greeting.message, text("Cześć {name}", "Hello {name}"));
+        assert!(greeting.customized);
     }
 
     #[test]

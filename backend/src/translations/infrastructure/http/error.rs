@@ -52,6 +52,7 @@ fn translations_problem(err: TranslationsError) -> Problem {
         E::NotFound => Problem::new(StatusCode::NOT_FOUND, "translations.errors.not_found"),
         E::Locked => Problem::new(StatusCode::CONFLICT, "translations.errors.locked"),
         E::UnknownLanguage => Problem::new(StatusCode::NOT_FOUND, "translations.errors.unknown_language"),
+        E::EmptyMessage { language } => Problem::field(language.code(), "translations.errors.empty_message"),
         E::InvalidMessage { language } => Problem::field(language.code(), "translations.errors.invalid_message"),
         E::IncompletePlural { language, forms } => Problem::field(language.code(), "translations.errors.plural_forms")
             .with_field_arg(language.code(), "forms", forms.join(", ")),

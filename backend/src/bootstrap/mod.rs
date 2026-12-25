@@ -313,21 +313,37 @@ async fn health() -> Json<serde_json::Value> {
 mod tests {
     use std::collections::BTreeSet;
 
+    use jiff::Timestamp;
+
     use super::{CATALOGUES, MESSAGES};
-    use crate::translations::domain::icu;
+    use crate::translations::domain::{Language, Translation, icu};
     use crate::translations::infrastructure::defaults::shipped;
 
     #[test]
-    fn both_languages_of_every_shipped_message_use_the_same_placeholders() {
+    fn a_message_shipped_in_both_languages_uses_the_same_placeholders_in_each() {
         let catalogue = shipped(&MESSAGES).unwrap();
 
         let differing: Vec<&String> = catalogue
             .iter()
+            .filter(|(_, text)| Language::ALL.into_iter().all(|language| text.has(language)))
             .filter(|(_, text)| icu::placeholders(&text.pl) != icu::placeholders(&text.en))
             .map(|(key, _)| key)
             .collect();
 
         assert_eq!(differing, Vec::<&String>::new());
+    }
+
+    #[test]
+    fn a_message_nobody_may_change_is_shipped_in_both_languages() {
+        let incomplete: Vec<String> = shipped(&MESSAGES)
+            .unwrap()
+            .into_iter()
+            .map(|(key, text)| Translation::new(key, text, Timestamp::UNIX_EPOCH))
+            .filter(|translation| translation.is_locked() && translation.lacks_a_text())
+            .map(|translation| translation.key)
+            .collect();
+
+        assert_eq!(incomplete, Vec::<String>::new());
     }
 
     #[test]

@@ -1,20 +1,18 @@
 //! The catalog is the front-end's texts (`backend/translations/<area>`) and
 //! the messages each back-end module ships (`backend/src/<module>/messages`).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
 #[test]
-fn every_key_the_pages_use_is_in_the_polish_catalog() {
-    let missing = keys_missing_from("pl.json");
-
-    assert_eq!(missing, Vec::<String>::new());
-}
-
-#[test]
-fn every_key_the_pages_use_is_in_the_english_catalog() {
-    let missing = keys_missing_from("en.json");
+fn every_key_the_pages_use_has_a_text_in_a_language() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let shipped = shipped(root);
+    let missing: Vec<String> = keys_used_in(&root.join("src"))
+        .into_iter()
+        .filter(|key| !shipped.contains(key))
+        .collect();
 
     assert_eq!(missing, Vec::<String>::new());
 }
@@ -25,10 +23,7 @@ fn every_key_of_the_catalog_is_used_by_one_of_the_applications() {
     let mut used = keys_used_in(&root.join("src"));
     used.extend(keys_used_in(&root.join("../backend/src")));
 
-    let unused: Vec<String> = catalog(root, "en.json")
-        .into_keys()
-        .filter(|key| !used.contains(key))
-        .collect();
+    let unused: Vec<String> = shipped(root).into_iter().filter(|key| !used.contains(key)).collect();
 
     assert_eq!(unused, Vec::<String>::new());
 }
@@ -40,6 +35,13 @@ fn the_scan_finds_the_keys_of_the_pages() {
     assert!(used.contains(&"layout.nav.files".to_owned()), "{used:?}");
     assert!(used.contains(&"legal.terms.p1".to_owned()), "{used:?}");
     assert!(!used.contains(&"terms.html".to_owned()), "{used:?}");
+}
+
+fn shipped(root: &Path) -> BTreeSet<String> {
+    ["pl.json", "en.json"]
+        .into_iter()
+        .flat_map(|file| catalog(root, file).into_keys())
+        .collect()
 }
 
 /// Every message of one language, `pl.json` or `en.json`, from every file
@@ -67,15 +69,6 @@ fn subfolders(dir: &Path) -> Vec<PathBuf> {
         .expect("the back-end is next to the front-end")
         .map(|entry| entry.expect("a folder entry is readable").path())
         .filter(|path| path.is_dir())
-        .collect()
-}
-
-fn keys_missing_from(file: &str) -> Vec<String> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let messages = catalog(root, file);
-    keys_used_in(&root.join("src"))
-        .into_iter()
-        .filter(|key| !messages.contains_key(key))
         .collect()
 }
 
