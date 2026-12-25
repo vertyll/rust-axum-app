@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use jiff::Timestamp;
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -25,7 +27,11 @@ pub struct TranslationResponse {
     pub key: String,
     pub message: LocalizedTextResponse,
     pub default: LocalizedTextResponse,
-    pub customized: bool,
+    /// The languages an administrator has worded differently from the default.
+    pub customized: Vec<&'static str>,
+    /// Those of them whose default has changed since, each with the default it
+    /// was written against.
+    pub outdated: BTreeMap<&'static str, String>,
     pub locked: bool,
     pub updated_at: Timestamp,
 }
@@ -33,11 +39,19 @@ pub struct TranslationResponse {
 impl From<Translation> for TranslationResponse {
     fn from(translation: Translation) -> Self {
         Self {
+            customized: Language::ALL
+                .into_iter()
+                .filter(|language| translation.is_customized(*language))
+                .map(Language::code)
+                .collect(),
+            outdated: Language::ALL
+                .into_iter()
+                .filter_map(|language| Some((language.code(), translation.outdated_default(language)?.to_owned())))
+                .collect(),
             locked: translation.is_locked(),
             key: translation.key,
             message: translation.message.into(),
             default: translation.default.into(),
-            customized: translation.customized,
             updated_at: translation.updated_at,
         }
     }

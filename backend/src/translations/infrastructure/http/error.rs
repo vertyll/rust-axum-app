@@ -6,6 +6,9 @@ use super::responses::rejection;
 use crate::shared_http::problem::{self, Problem};
 use crate::translations::domain::TranslationsError;
 
+/// The field of a request that holds the message.
+const TEXT: &str = "text";
+
 #[derive(Debug)]
 pub enum ApiError {
     Translations(TranslationsError),
@@ -52,15 +55,14 @@ fn translations_problem(err: TranslationsError) -> Problem {
         E::NotFound => Problem::new(StatusCode::NOT_FOUND, "translations.errors.not_found"),
         E::Locked => Problem::new(StatusCode::CONFLICT, "translations.errors.locked"),
         E::UnknownLanguage => Problem::new(StatusCode::NOT_FOUND, "translations.errors.unknown_language"),
-        E::EmptyMessage { language } => Problem::field(language.code(), "translations.errors.empty_message"),
-        E::InvalidMessage { language } => Problem::field(language.code(), "translations.errors.invalid_message"),
-        E::IncompletePlural { language, forms } => Problem::field(language.code(), "translations.errors.plural_forms")
-            .with_field_arg(language.code(), "forms", forms.join(", ")),
-        E::UnknownPlaceholder { language, name } => Problem::field(
-            language.code(),
-            "translations.errors.unknown_placeholder",
-        )
-        .with_field_arg(language.code(), "name", name),
+        E::EmptyMessage { .. } => Problem::field(TEXT, "translations.errors.empty_message"),
+        E::InvalidMessage { .. } => Problem::field(TEXT, "translations.errors.invalid_message"),
+        E::IncompletePlural { forms, .. } => {
+            Problem::field(TEXT, "translations.errors.plural_forms").with_field_arg(TEXT, "forms", forms.join(", "))
+        }
+        E::UnknownPlaceholder { name, .. } => {
+            Problem::field(TEXT, "translations.errors.unknown_placeholder").with_field_arg(TEXT, "name", name)
+        }
         E::ImportInvalidFile => Problem::new(StatusCode::BAD_REQUEST, "translations.errors.import_invalid_file"),
         E::ImportInvalidHeader { expected } => {
             Problem::new(StatusCode::BAD_REQUEST, "translations.errors.import_invalid_header")

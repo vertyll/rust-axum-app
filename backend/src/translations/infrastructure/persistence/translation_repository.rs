@@ -1,5 +1,5 @@
 use super::TranslationRecord;
-use crate::translations::domain::{Translation, TranslationRepository, TranslationsError};
+use crate::translations::domain::{Language, Translation, TranslationRepository, TranslationsError};
 
 #[derive(Clone)]
 pub struct ToastyTranslationRepository {
@@ -43,7 +43,8 @@ impl TranslationRepository for ToastyTranslationRepository {
             message_en: translation.message.en.clone(),
             default_pl: translation.default.pl.clone(),
             default_en: translation.default.en.clone(),
-            customized: translation.customized,
+            overridden_default_pl: translation.overridden_defaults.get(&Language::Pl).cloned(),
+            overridden_default_en: translation.overridden_defaults.get(&Language::En).cloned(),
         })
         .exec(&mut db)
         .await
@@ -60,7 +61,8 @@ impl TranslationRepository for ToastyTranslationRepository {
             message_en: translation.message.en.clone(),
             default_pl: translation.default.pl.clone(),
             default_en: translation.default.en.clone(),
-            customized: translation.customized,
+            overridden_default_pl: translation.overridden_defaults.get(&Language::Pl).cloned(),
+            overridden_default_en: translation.overridden_defaults.get(&Language::En).cloned(),
         })
         .exec(&mut db)
         .await
@@ -79,7 +81,8 @@ impl TranslationRepository for ToastyTranslationRepository {
                 message_en: translation.message.en.clone(),
                 default_pl: translation.default.pl.clone(),
                 default_en: translation.default.en.clone(),
-                customized: translation.customized,
+                overridden_default_pl: translation.overridden_defaults.get(&Language::Pl).cloned(),
+                overridden_default_en: translation.overridden_defaults.get(&Language::En).cloned(),
             })
             .exec(&mut tx)
             .await

@@ -3,7 +3,7 @@ use std::str::FromStr;
 
 use super::error::TranslationsError;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Language {
     Pl,
     En,

@@ -24,3 +24,8 @@ snapshot_name = "0003_snapshot.toml"
 id = 416072240301054871
 name = "0004_singular_table_names.sql"
 snapshot_name = "0004_snapshot.toml"
+
+[[migrations]]
+id = 2072855199155725491
+name = "0005_overridden_translation_defaults.sql"
+snapshot_name = "0005_snapshot.toml"

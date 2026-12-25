@@ -316,7 +316,7 @@ mod tests {
     use jiff::Timestamp;
 
     use super::{CATALOGUES, MESSAGES};
-    use crate::translations::domain::{Language, Translation, icu};
+    use crate::translations::domain::{Language, Translation, TranslationStatus, icu};
     use crate::translations::infrastructure::defaults::shipped;
 
     #[test]
@@ -339,7 +339,7 @@ mod tests {
             .unwrap()
             .into_iter()
             .map(|(key, text)| Translation::new(key, text, Timestamp::UNIX_EPOCH))
-            .filter(|translation| translation.is_locked() && translation.lacks_a_text())
+            .filter(|translation| translation.is_locked() && translation.is_in(TranslationStatus::Missing))
             .map(|translation| translation.key)
             .collect();
 

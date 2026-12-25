@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use jiff::Timestamp;
 
@@ -49,14 +49,24 @@ impl LocalizedText {
             .collect()
     }
 
-    #[must_use]
-    fn replacing_defaults(&self, old: &Self, new: &Self) -> Self {
-        let follow = |text: &String, old: &String, new: &String| if text == old { new } else { text }.clone();
-        Self {
-            pl: follow(&self.pl, &old.pl, &new.pl),
-            en: follow(&self.en, &old.en, &new.en),
+    fn set(&mut self, language: Language, text: String) {
+        match language {
+            Language::Pl => self.pl = text,
+            Language::En => self.en = text,
         }
     }
+}
+
+/// What an administrator looks for in the catalogue; a translation is in a
+/// status when any of its languages is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TranslationStatus {
+    /// Without a message, so readers see the key.
+    Missing,
+    /// Worded differently from the default.
+    Customized,
+    /// Worded differently from a default that has changed since.
+    Outdated,
 }
 
 /// One catalogue entry: the message clients render and the shipped default
@@ -66,7 +76,9 @@ pub struct Translation {
     pub key: String,
     pub message: LocalizedText,
     pub default: LocalizedText,
-    pub customized: bool,
+    /// The default each override was written against; a language that follows
+    /// its default has none.
+    pub overridden_defaults: BTreeMap<Language, String>,
     pub updated_at: Timestamp,
 }
 
@@ -91,8 +103,27 @@ impl Translation {
     }
 
     #[must_use]
-    pub fn lacks_a_text(&self) -> bool {
-        Language::ALL.into_iter().any(|language| !self.message.has(language))
+    pub fn is_customized(&self, language: Language) -> bool {
+        self.overridden_defaults.contains_key(&language)
+    }
+
+    /// The default an override was written against, once the application ships
+    /// another one.
+    #[must_use]
+    pub fn outdated_default(&self, language: Language) -> Option<&str> {
+        self.overridden_defaults
+            .get(&language)
+            .map(String::as_str)
+            .filter(|overridden| *overridden != self.default.get(language))
+    }
+
+    #[must_use]
+    pub fn is_in(&self, status: TranslationStatus) -> bool {
+        Language::ALL.into_iter().any(|language| match status {
+            TranslationStatus::Missing => !self.message.has(language),
+            TranslationStatus::Customized => self.is_customized(language),
+            TranslationStatus::Outdated => self.outdated_default(language).is_some(),
+        })
     }
 
     #[must_use]
@@ -101,64 +132,97 @@ impl Translation {
             key,
             message: default.clone(),
             default,
-            customized: false,
+            overridden_defaults: BTreeMap::new(),
             updated_at: now,
         }
     }
 
-    /// Replaces the message after checking every language parses and uses
-    /// only the arguments its defaults use. The default itself is no override,
-    /// and only a text without a default may be left empty.
-    pub fn customize(&mut self, message: LocalizedText, now: Timestamp) -> Result<(), TranslationsError> {
+    /// Words one language after checking the message parses and uses only the
+    /// arguments the defaults use. The same message again is one written
+    /// against the present default, and the default itself is no override; an
+    /// empty one is refused, since a message is given up by resetting it.
+    pub fn customize(&mut self, language: Language, message: &str, now: Timestamp) -> Result<(), TranslationsError> {
         self.require_unlocked()?;
-        let known = self.default.placeholders();
-        for language in Language::ALL {
-            if self.default.has(language) && !message.has(language) {
-                return Err(TranslationsError::EmptyMessage { language });
-            }
-            let used =
-                icu::placeholders(message.get(language)).ok_or(TranslationsError::InvalidMessage { language })?;
-            if let Some(forms) = icu::required_plural_forms(message.get(language), language) {
-                return Err(TranslationsError::IncompletePlural { language, forms });
-            }
-            if let Some(name) = used.difference(&known).next() {
-                return Err(TranslationsError::UnknownPlaceholder {
-                    language,
-                    name: name.clone(),
-                });
-            }
+        if message.trim().is_empty() {
+            return Err(TranslationsError::EmptyMessage { language });
         }
-        self.customized = message != self.default;
-        self.message = message;
+        let used = icu::placeholders(message).ok_or(TranslationsError::InvalidMessage { language })?;
+        if let Some(forms) = icu::required_plural_forms(message, language) {
+            return Err(TranslationsError::IncompletePlural { language, forms });
+        }
+        if let Some(name) = used.difference(&self.default.placeholders()).next() {
+            return Err(TranslationsError::UnknownPlaceholder {
+                language,
+                name: name.clone(),
+            });
+        }
+        self.word(language, message);
         self.updated_at = now;
         Ok(())
     }
 
-    pub fn reset(&mut self, now: Timestamp) -> Result<(), TranslationsError> {
+    pub fn reset(&mut self, language: Language, now: Timestamp) -> Result<(), TranslationsError> {
         self.require_unlocked()?;
-        self.message = self.default.clone();
-        self.customized = false;
+        self.follow_default(language);
         self.updated_at = now;
         Ok(())
     }
 
-    /// Adopts a new shipped default; an admin's override survives it, in its
-    /// language alone, unless the message has been locked since. Returns
-    /// whether anything changed.
+    /// Takes the texts of an imported row that differ; an outdated one left as
+    /// it is stays outdated. Returns whether anything changed.
+    pub fn import(&mut self, message: &LocalizedText, now: Timestamp) -> Result<bool, TranslationsError> {
+        let current = self.message.trimmed();
+        let mut changed = false;
+        for language in Language::ALL {
+            let text = message.get(language);
+            if text == current.get(language) {
+                continue;
+            }
+            if text.is_empty() && !self.default.has(language) {
+                self.reset(language, now)?;
+            } else {
+                self.customize(language, text, now)?;
+            }
+            changed = true;
+        }
+        Ok(changed)
+    }
+
+    /// Adopts a new shipped default. A message nobody has worded differently
+    /// follows it, in its language alone; an override stays, against the old
+    /// default, unless the message has been locked since. Returns whether
+    /// anything changed.
     pub fn refresh_default(&mut self, default: &LocalizedText, now: Timestamp) -> bool {
-        let loses_override = self.customized && self.is_locked();
+        let loses_override = !self.overridden_defaults.is_empty() && self.is_locked();
         if &self.default == default && !loses_override {
             return false;
         }
-        self.message = if loses_override {
-            default.clone()
-        } else {
-            self.message.replacing_defaults(&self.default, default)
-        };
         self.default = default.clone();
-        self.customized = self.message != self.default;
+        for language in Language::ALL {
+            let follows = self.is_locked()
+                || !self.is_customized(language)
+                || self.message.get(language) == default.get(language);
+            if follows {
+                self.follow_default(language);
+            }
+        }
         self.updated_at = now;
         true
+    }
+
+    fn word(&mut self, language: Language, message: &str) {
+        if message == self.default.get(language) {
+            self.overridden_defaults.remove(&language);
+        } else {
+            self.overridden_defaults
+                .insert(language, self.default.get(language).to_owned());
+        }
+        self.message.set(language, message.to_owned());
+    }
+
+    fn follow_default(&mut self, language: Language) {
+        let default = self.default.get(language).to_owned();
+        self.word(language, &default);
     }
 
     fn require_unlocked(&self) -> Result<(), TranslationsError> {
@@ -171,9 +235,11 @@ impl Translation {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
+
     use jiff::Timestamp;
 
-    use super::{LocalizedText, Translation};
+    use super::{LocalizedText, Translation, TranslationStatus};
     use crate::translations::domain::{Language, TranslationsError};
 
     fn text(pl: &str, en: &str) -> LocalizedText {
@@ -194,30 +260,30 @@ mod tests {
         )
     }
 
+    const NOW: Timestamp = Timestamp::UNIX_EPOCH;
+
     #[test]
-    fn customize_accepts_a_message_using_known_arguments() {
+    fn customize_accepts_a_message_using_known_arguments_in_one_language() {
         let mut translation = password_rule();
 
         translation
-            .customize(text("Za krótkie (min. {min})", "Too short"), Timestamp::UNIX_EPOCH)
+            .customize(Language::Pl, "Za krótkie (min. {min})", NOW)
             .unwrap();
 
-        assert!(translation.customized);
+        assert!(translation.is_customized(Language::Pl));
+        assert!(!translation.is_customized(Language::En));
         assert_eq!(translation.message.pl, "Za krótkie (min. {min})");
     }
 
     #[test]
     fn a_message_equal_to_the_default_is_no_override() {
         let mut translation = password_rule();
+        let default = translation.default.pl.clone();
 
-        translation
-            .customize(text("Za krótkie", "Too short"), Timestamp::UNIX_EPOCH)
-            .unwrap();
-        translation
-            .customize(translation.default.clone(), Timestamp::UNIX_EPOCH)
-            .unwrap();
+        translation.customize(Language::Pl, "Za krótkie", NOW).unwrap();
+        translation.customize(Language::Pl, &default, NOW).unwrap();
 
-        assert!(!translation.customized);
+        assert!(!translation.is_in(TranslationStatus::Customized));
     }
 
     #[test]
@@ -225,53 +291,56 @@ mod tests {
         let mut translation = password_rule();
 
         assert_eq!(
-            translation.customize(text("{min, plural,", "ok"), Timestamp::UNIX_EPOCH),
+            translation.customize(Language::Pl, "{min, plural,", NOW),
             Err(TranslationsError::InvalidMessage { language: Language::Pl })
         );
         assert_eq!(
-            translation.customize(text("ok", "Hi {user}"), Timestamp::UNIX_EPOCH),
+            translation.customize(Language::En, "Hi {user}", NOW),
             Err(TranslationsError::UnknownPlaceholder {
                 language: Language::En,
                 name: "user".to_string()
             })
         );
-        assert!(!translation.customized);
+        assert!(!translation.is_in(TranslationStatus::Customized));
     }
 
     #[test]
     fn a_text_without_a_default_is_filled_in_with_the_arguments_of_the_other_language() {
-        let mut greeting = Translation::new("greeting".to_string(), text("", "Hi {name}"), Timestamp::UNIX_EPOCH);
+        let mut greeting = Translation::new("greeting".to_string(), text("", "Hi {name}"), NOW);
+        assert!(greeting.is_in(TranslationStatus::Missing));
 
         assert_eq!(
-            greeting.customize(text("Cześć {imie}", "Hi {name}"), Timestamp::UNIX_EPOCH),
+            greeting.customize(Language::Pl, "Cześć {imie}", NOW),
             Err(TranslationsError::UnknownPlaceholder {
                 language: Language::Pl,
                 name: "imie".to_string()
             })
         );
         assert_eq!(
-            greeting.customize(text("Cześć {name}", " "), Timestamp::UNIX_EPOCH),
-            Err(TranslationsError::EmptyMessage { language: Language::En })
+            greeting.customize(Language::Pl, " ", NOW),
+            Err(TranslationsError::EmptyMessage { language: Language::Pl })
         );
-        greeting
-            .customize(text("Cześć {name}", "Hi {name}"), Timestamp::UNIX_EPOCH)
-            .unwrap();
+        greeting.customize(Language::Pl, "Cześć {name}", NOW).unwrap();
 
-        assert!(greeting.refresh_default(&text("", "Hello {name}"), Timestamp::UNIX_EPOCH));
+        assert!(greeting.refresh_default(&text("", "Hello {name}"), NOW));
         assert_eq!(greeting.message, text("Cześć {name}", "Hello {name}"));
-        assert!(greeting.customized);
+        assert!(greeting.is_customized(Language::Pl));
+        assert!(!greeting.is_in(TranslationStatus::Missing));
+
+        greeting.reset(Language::Pl, NOW).unwrap();
+        assert!(greeting.is_in(TranslationStatus::Missing));
     }
 
     #[test]
     fn a_legal_text_is_changed_by_nobody() {
         let default = text("Regulamin", "Terms");
-        let mut terms = Translation::new("legal.terms.title".to_string(), default.clone(), Timestamp::UNIX_EPOCH);
+        let mut terms = Translation::new("legal.terms.title".to_string(), default.clone(), NOW);
 
         assert_eq!(
-            terms.customize(text("Inny", "Other"), Timestamp::UNIX_EPOCH),
+            terms.customize(Language::Pl, "Inny", NOW),
             Err(TranslationsError::Locked)
         );
-        assert_eq!(terms.reset(Timestamp::UNIX_EPOCH), Err(TranslationsError::Locked));
+        assert_eq!(terms.reset(Language::Pl, NOW), Err(TranslationsError::Locked));
         assert_eq!(terms.message, default);
     }
 
@@ -279,27 +348,57 @@ mod tests {
     fn a_text_locked_since_it_was_changed_goes_back_to_its_default() {
         let default = text("Regulamin", "Terms");
         let mut terms = Translation {
-            message: text("Inny", "Other"),
-            customized: true,
-            ..Translation::new("legal.terms.title".to_string(), default.clone(), Timestamp::UNIX_EPOCH)
+            message: text("Inny", "Terms"),
+            overridden_defaults: BTreeMap::from([(Language::Pl, "Regulamin".to_string())]),
+            ..Translation::new("legal.terms.title".to_string(), default.clone(), NOW)
         };
 
-        assert!(terms.refresh_default(&default, Timestamp::UNIX_EPOCH));
+        assert!(terms.refresh_default(&default, NOW));
         assert_eq!(terms.message, default);
-        assert!(!terms.customized);
-        assert!(!terms.refresh_default(&default, Timestamp::UNIX_EPOCH));
+        assert!(!terms.is_in(TranslationStatus::Customized));
+        assert!(!terms.refresh_default(&default, NOW));
     }
 
     #[test]
-    fn new_default_keeps_an_override_and_reset_restores_the_default() {
-        let mut translation = password_rule();
-        translation.customize(text("A", "B"), Timestamp::UNIX_EPOCH).unwrap();
+    fn an_override_is_outdated_once_its_default_has_changed_until_it_is_kept_or_given_up() {
+        let mut save = Translation::new("save".to_string(), text("Zapisz", "Save"), NOW);
+        save.customize(Language::Pl, "Zachowaj", NOW).unwrap();
 
-        assert!(translation.refresh_default(&text("C", "D"), Timestamp::UNIX_EPOCH));
-        assert_eq!(translation.message, text("A", "B"));
+        assert!(save.refresh_default(&text("Zapisz zmiany", "Save changes"), NOW));
+        assert_eq!(save.message, text("Zachowaj", "Save changes"));
+        assert_eq!(save.outdated_default(Language::Pl), Some("Zapisz"));
+        assert_eq!(save.outdated_default(Language::En), None);
 
-        translation.reset(Timestamp::UNIX_EPOCH).unwrap();
-        assert_eq!(translation.message, text("C", "D"));
-        assert!(!translation.customized);
+        let mut kept = save.clone();
+        kept.customize(Language::Pl, "Zachowaj", NOW).unwrap();
+        assert!(!kept.is_in(TranslationStatus::Outdated));
+        assert!(kept.is_customized(Language::Pl));
+
+        save.reset(Language::Pl, NOW).unwrap();
+        assert_eq!(save.message, text("Zapisz zmiany", "Save changes"));
+        assert!(!save.is_in(TranslationStatus::Customized));
+    }
+
+    #[test]
+    fn an_override_the_new_default_says_too_is_none() {
+        let mut save = Translation::new("save".to_string(), text("Zapisz", "Save"), NOW);
+        save.customize(Language::Pl, "Zachowaj", NOW).unwrap();
+
+        save.refresh_default(&text("Zachowaj", "Save"), NOW);
+
+        assert!(!save.is_in(TranslationStatus::Customized));
+    }
+
+    #[test]
+    fn an_import_leaves_an_outdated_text_it_does_not_change_outdated() {
+        let mut save = Translation::new("save".to_string(), text("Zapisz", "Save"), NOW);
+        save.customize(Language::Pl, "Zachowaj", NOW).unwrap();
+        save.refresh_default(&text("Zapisz zmiany", "Save"), NOW);
+
+        assert_eq!(save.import(&text("Zachowaj", "Save"), NOW), Ok(false));
+        assert_eq!(save.import(&text("Zachowaj", "Keep"), NOW), Ok(true));
+
+        assert!(save.is_in(TranslationStatus::Outdated));
+        assert!(save.is_customized(Language::En));
     }
 }

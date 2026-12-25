@@ -4,7 +4,7 @@ use std::sync::Arc;
 use axum::extract::{Multipart, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{delete, get, post, put};
+use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -13,7 +13,7 @@ use sha2::{Digest, Sha256};
 use validator::Validate;
 
 use super::error::ApiError;
-use super::requests::TranslationRequest;
+use super::requests::{StatusFilter, TranslationRequest};
 use super::responses::{ImportResponse, TranslationResponse};
 use crate::identity::guards::Permitted;
 use crate::shared_http::pagination::{PageQuery, PageResponse};
@@ -40,8 +40,7 @@ pub fn translations_admin_router<R: TranslationRepository>(translations: Arc<Tra
         .route("/", get(list))
         .route("/export", get(export))
         .route("/import", post(import))
-        .route("/{key}", put(update))
-        .route("/{key}/customization", delete(reset))
+        .route("/{key}/{language}", put(customize).delete(reset))
         .with_state(translations)
 }
 
@@ -92,20 +91,18 @@ async fn list<R: TranslationRepository>(
     let page = PageQuery::new(query.page, query.size);
     page.validate()?;
     let matching = translations
-        .list(
-            query.q.as_deref().unwrap_or_default(),
-            query.missing.unwrap_or_default(),
-        )
+        .list(query.q.as_deref().unwrap_or_default(), query.status.map(Into::into))
         .await?;
     Ok(Json(page.request().slice(matching).into()))
 }
 
 /// `?q=` keeps the messages whose key or text, in either language, holds it;
-/// `?missing=true` those that lack a text in a language.
+/// `?status=` those with a language that is `missing`, `customized` or
+/// `outdated`.
 #[derive(Debug, Deserialize)]
 struct ListQuery {
     q: Option<String>,
-    missing: Option<bool>,
+    status: Option<StatusFilter>,
     page: Option<u32>,
     size: Option<u32>,
 }
@@ -114,7 +111,7 @@ async fn export<R: TranslationRepository>(
     State(translations): Translations<R>,
     Permitted(_caller, _): Permitted<TranslationsView>,
 ) -> Result<impl IntoResponse, ApiError> {
-    let sheet = spreadsheet::write(&translations.list("", false).await?)?;
+    let sheet = spreadsheet::write(&translations.list("", None).await?)?;
     Ok((
         [
             (header::CONTENT_TYPE, spreadsheet::CONTENT_TYPE),
@@ -142,22 +139,27 @@ async fn import<R: TranslationRepository>(
     Err(TranslationsError::ImportInvalidFile.into())
 }
 
-async fn update<R: TranslationRepository>(
+async fn customize<R: TranslationRepository>(
     State(translations): Translations<R>,
     Permitted(_caller, _): Permitted<TranslationsEdit>,
-    PathParam(key): PathParam<String>,
+    PathParam((key, language)): PathParam<(String, String)>,
     JsonBody(request): JsonBody<TranslationRequest>,
 ) -> Result<Json<TranslationResponse>, ApiError> {
     request.validate()?;
-    Ok(Json(translations.update(&key, request.into_text()).await?.into()))
+    Ok(Json(
+        translations
+            .customize(&key, language.parse()?, &request.text)
+            .await?
+            .into(),
+    ))
 }
 
 async fn reset<R: TranslationRepository>(
     State(translations): Translations<R>,
     Permitted(_caller, _): Permitted<TranslationsEdit>,
-    PathParam(key): PathParam<String>,
+    PathParam((key, language)): PathParam<(String, String)>,
 ) -> Result<Json<TranslationResponse>, ApiError> {
-    Ok(Json(translations.reset(&key).await?.into()))
+    Ok(Json(translations.reset(&key, language.parse()?).await?.into()))
 }
 
 #[cfg(test)]

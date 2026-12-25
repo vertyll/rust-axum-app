@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use reqwest::multipart::{Form, Part};
 use reqwest::{Body, Method};
 use serde::{Deserialize, Serialize};
@@ -5,14 +7,19 @@ use serde_json::{Map, Value};
 use topcoat::context::Cx;
 
 use crate::backend::{self, BackendError, Page, PageRequest, Problem, segment};
+use crate::i18n::Lang;
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct Translation {
     pub key: String,
     pub message: LocalizedText,
     pub default: LocalizedText,
-    /// Whether an administrator's text replaces the default.
-    pub customized: bool,
+    /// The codes of the languages an administrator has worded differently from
+    /// the default.
+    pub customized: Vec<String>,
+    /// Those of them whose default has changed since, each with the default it
+    /// was written against.
+    pub outdated: BTreeMap<String, String>,
     /// Whether it changes only with the code, and nobody may edit it.
     pub locked: bool,
 }
@@ -23,10 +30,37 @@ pub struct LocalizedText {
     pub en: String,
 }
 
+impl LocalizedText {
+    #[must_use]
+    pub fn get(&self, lang: Lang) -> &str {
+        match lang {
+            Lang::Pl => &self.pl,
+            Lang::En => &self.en,
+        }
+    }
+
+    #[must_use]
+    pub fn has(&self, lang: Lang) -> bool {
+        !self.get(lang).trim().is_empty()
+    }
+}
+
+impl Translation {
+    #[must_use]
+    pub fn is_customized(&self, lang: Lang) -> bool {
+        self.customized.iter().any(|code| code == lang.code())
+    }
+
+    /// The default the text was written against, once there is another one.
+    #[must_use]
+    pub fn outdated_default(&self, lang: Lang) -> Option<&str> {
+        self.outdated.get(lang.code()).map(String::as_str)
+    }
+}
+
 #[derive(Debug, Serialize)]
-pub struct TextChanges<'a> {
-    pub pl: &'a str,
-    pub en: &'a str,
+struct TextChange<'a> {
+    text: &'a str,
 }
 
 #[derive(Debug, Clone, Copy, Deserialize)]
@@ -58,27 +92,33 @@ pub fn rejections(problem: &Problem) -> Vec<Rejection> {
         .unwrap_or_default()
 }
 
+/// The messages that hold `filter`; `status`, when not empty, leaves those
+/// with a language that is `missing`, `customized` or `outdated`.
 pub async fn list(
     cx: &Cx,
     filter: &str,
-    only_missing: bool,
+    status: &str,
     request: PageRequest,
 ) -> Result<Page<Translation>, BackendError> {
     let query = backend::request(cx, Method::GET, "/api/admin/translations")
         .query(&request)
         .query(&[("q", filter)])
-        .query(&[("missing", only_missing)]);
+        .query(&(!status.is_empty()).then_some([("status", status)]));
     backend::json(cx, query).await
 }
 
-pub async fn update(cx: &Cx, key: &str, text: &TextChanges<'_>) -> Result<Translation, BackendError> {
-    let request = backend::request(cx, Method::PUT, &format!("/api/admin/translations/{}", segment(key))).json(text);
+pub async fn update(cx: &Cx, key: &str, lang: Lang, text: &str) -> Result<Translation, BackendError> {
+    let request = backend::request(cx, Method::PUT, &path(key, lang)).json(&TextChange { text });
     backend::json(cx, request).await
 }
 
-pub async fn reset(cx: &Cx, key: &str) -> Result<Translation, BackendError> {
-    let path = format!("/api/admin/translations/{}/customization", segment(key));
-    backend::json(cx, backend::request(cx, Method::DELETE, &path)).await
+pub async fn reset(cx: &Cx, key: &str, lang: Lang) -> Result<Translation, BackendError> {
+    backend::json(cx, backend::request(cx, Method::DELETE, &path(key, lang))).await
+}
+
+/// One language of a message, worded and given back its default on its own.
+fn path(key: &str, lang: Lang) -> String {
+    format!("/api/admin/translations/{}/{}", segment(key), lang.code())
 }
 
 pub async fn import(cx: &Cx, sheet: impl Into<Body>) -> Result<ImportResult, BackendError> {

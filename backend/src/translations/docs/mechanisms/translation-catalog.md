@@ -16,9 +16,9 @@ shipped by two owners; the application does not start otherwise. At startup the 
 brought in line with them: new keys are added, changed defaults adopted and keys the code no longer uses dropped.
 
 Anyone whose role grants `TRANSLATIONS_EDIT` can override any message; listing them all needs `TRANSLATIONS_VIEW`. An
-override survives a new default until it is reset, and it is checked before it is stored: it must parse as ICU
-MessageFormat and may use only [the parameters of its defaults](#parameters), so a typo cannot break a message at
-runtime.
+override survives a [new default](#outdated-overrides) until it is reset, and it is checked before it is stored: it must
+parse as ICU MessageFormat and may use only [the parameters of its defaults](#parameters), so a typo cannot break a
+message at runtime.
 
 A plural must have every form its language has, `one`, `few`, `many` and `other` in Polish, `one` and `other` in
 English, and no other, so a missing `many` or a misspelled `fwe` is refused; `other` alone is enough where the wording
@@ -37,23 +37,40 @@ The contract between the code and an administrator:
 A key needs a text in one language only, and the application starts without the other. A new text is a new key in one
 of the files. The catalog leaves the text out for a reader of the other language, who sees the key itself, such as
 `common.save`, until an administrator fills it in on the translations page, which marks it and can list only the
-missing ones (`?missing=true`). It is never taken from the other language: that would look finished, while a key shows
+missing ones (`?status=missing`). It is never taken from the other language: that would look finished, while a key shows
 what is missing. A key with no text in any language is a mistake, and the application does not start.
 
 Each language is on its own: a text filled in or changed in Polish does not stop the English one from following its
-default at the next deployment.
+default at the next deployment. Each is also saved and given back its default on its own, with `PUT` and `DELETE` on
+`/api/admin/translations/{key}/{language}`.
+
+## Outdated overrides
+
+An override keeps the default it was written against. When the code ships another one, the override still wins, but it
+is outdated: it may say what is no longer true, such as "Delete the account" where the application now deactivates it.
+The page of a message shows the old default and the new one, and the administrator decides:
+
+- to keep the override, by saving the same text again, which is then written against the new default;
+- to take the new default, by giving the override up.
+
+An override equal to its default is none, so a new default that says the same as the override ends it. A text filled in
+where the language had no default is outdated once the code ships one. `GET /api/admin/translations` answers with the
+old default of each outdated text in `outdated`, and `?status=` lists only the texts that are `missing`, `outdated` or
+`customized`.
+
+Overrides made before this was recorded count from the default they had at that moment, so they become outdated only
+with the next change of it.
 
 ## Parameters
 
 The code fills in the same parameters whatever the language, so those a text may use are those of the defaults of its
 key, in all languages together. A text without a default of its own is therefore checked too.
 
-| A text                                   | Outcome                                                         |
-|------------------------------------------|-----------------------------------------------------------------|
-| uses a parameter no default has          | refused: nobody fills it in, and the reader would see `{limit}` |
-| leaves a parameter out                   | accepted: "Too short" is a correct sentence without `{min}`     |
-| is empty, and its language has a default | refused with `translations.errors.empty_message`                |
-| is empty, and its language has none      | accepted: the text is missing, as it was                        |
+| A text                          | Outcome                                                                                   |
+|---------------------------------|-------------------------------------------------------------------------------------------|
+| uses a parameter no default has | refused: nobody fills it in, and the reader would see `{limit}`                           |
+| leaves a parameter out          | accepted: "Too short" is a correct sentence without `{min}`                               |
+| is empty                        | refused with `translations.errors.empty_message`; an import leaves a missing text missing |
 
 Whether a text without a parameter still says enough is for the person who writes it: no check can tell.
 

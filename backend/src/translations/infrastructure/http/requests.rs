@@ -1,22 +1,28 @@
 use serde::Deserialize;
 use validator::Validate;
 
-use crate::translations::domain::LocalizedText;
+use crate::translations::domain::TranslationStatus;
 
 #[derive(Debug, Deserialize, Validate)]
 pub struct TranslationRequest {
     #[validate(length(max = 2000, message = "translations.validators.message.length"))]
-    pub pl: String,
-    #[validate(length(max = 2000, message = "translations.validators.message.length"))]
-    pub en: String,
+    pub text: String,
 }
 
-impl TranslationRequest {
-    #[must_use]
-    pub fn into_text(self) -> LocalizedText {
-        LocalizedText {
-            pl: self.pl,
-            en: self.en,
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StatusFilter {
+    Missing,
+    Customized,
+    Outdated,
+}
+
+impl From<StatusFilter> for TranslationStatus {
+    fn from(filter: StatusFilter) -> Self {
+        match filter {
+            StatusFilter::Missing => Self::Missing,
+            StatusFilter::Customized => Self::Customized,
+            StatusFilter::Outdated => Self::Outdated,
         }
     }
 }
@@ -29,10 +35,7 @@ mod tests {
 
     #[test]
     fn a_text_longer_than_the_limit_is_refused() {
-        let request = TranslationRequest {
-            pl: "a".repeat(2001),
-            en: "ok".to_string(),
-        };
+        let request = TranslationRequest { text: "a".repeat(2001) };
 
         assert!(request.validate().is_err());
     }

@@ -4,7 +4,8 @@ use std::sync::Arc;
 use jiff::Timestamp;
 
 use crate::translations::domain::{
-    ImportedRow, Language, LocalizedText, Translation, TranslationRepository, TranslationsError, import,
+    ImportedRow, Language, LocalizedText, Translation, TranslationRepository, TranslationStatus, TranslationsError,
+    import,
 };
 
 /// How many rows of a spreadsheet changed a text, and how many did not.
@@ -38,30 +39,41 @@ impl<R: TranslationRepository> TranslationsService<R> {
     }
 
     /// Every message whose key or text, in either language, holds `filter`,
-    /// whatever the case, by key.
-    pub async fn list(&self, filter: &str, only_missing: bool) -> Result<Vec<Translation>, TranslationsError> {
+    /// whatever the case, by key; with a `status`, only those in it.
+    pub async fn list(
+        &self,
+        filter: &str,
+        status: Option<TranslationStatus>,
+    ) -> Result<Vec<Translation>, TranslationsError> {
         let filter = filter.trim().to_lowercase();
         let mut translations: Vec<Translation> = self
             .repository
             .find_all()
             .await?
             .into_iter()
-            .filter(|translation| translation.mentions(&filter) && (!only_missing || translation.lacks_a_text()))
+            .filter(|translation| {
+                translation.mentions(&filter) && status.is_none_or(|status| translation.is_in(status))
+            })
             .collect();
         translations.sort_by(|left, right| left.key.cmp(&right.key));
         Ok(translations)
     }
 
-    pub async fn update(&self, key: &str, message: LocalizedText) -> Result<Translation, TranslationsError> {
+    pub async fn customize(
+        &self,
+        key: &str,
+        language: Language,
+        message: &str,
+    ) -> Result<Translation, TranslationsError> {
         let mut translation = self.find(key).await?;
-        translation.customize(message, Timestamp::now())?;
+        translation.customize(language, message, Timestamp::now())?;
         self.repository.update(&translation).await?;
         Ok(translation)
     }
 
-    pub async fn reset(&self, key: &str) -> Result<Translation, TranslationsError> {
+    pub async fn reset(&self, key: &str, language: Language) -> Result<Translation, TranslationsError> {
         let mut translation = self.find(key).await?;
-        translation.reset(Timestamp::now())?;
+        translation.reset(language, Timestamp::now())?;
         self.repository.update(&translation).await?;
         Ok(translation)
     }
@@ -84,10 +96,8 @@ impl<R: TranslationRepository> TranslationsService<R> {
         let total = rows.len();
         let mut changed = Vec::new();
         for row in rows {
-            let current = stored.get(&row.key).ok_or(TranslationsError::NotFound)?;
-            if row.message != current.message.trimmed() {
-                let mut translation = current.clone();
-                translation.customize(row.message, now)?;
+            let mut translation = stored.get(&row.key).cloned().ok_or(TranslationsError::NotFound)?;
+            if translation.import(&row.message, now)? {
                 changed.push(translation);
             }
         }
@@ -137,7 +147,7 @@ mod tests {
 
     use super::{ImportResult, TranslationsService};
     use crate::translations::application::testing::InMemoryTranslations;
-    use crate::translations::domain::{ImportedRow, Language, LocalizedText, TranslationsError};
+    use crate::translations::domain::{ImportedRow, Language, LocalizedText, TranslationStatus, TranslationsError};
 
     fn text(pl: &str, en: &str) -> LocalizedText {
         LocalizedText {
@@ -183,9 +193,10 @@ mod tests {
                 unchanged: 1
             }
         );
-        let translations = service.list("", false).await.unwrap();
+        let translations = service.list("", None).await.unwrap();
         assert_eq!(translations[0].message, text("Aa", "A"));
-        assert!(translations[0].customized && !translations[1].customized);
+        assert!(translations[0].is_customized(Language::Pl) && !translations[0].is_customized(Language::En));
+        assert!(!translations[1].is_in(TranslationStatus::Customized));
     }
 
     #[tokio::test]
@@ -201,11 +212,11 @@ mod tests {
         assert!(matches!(refused, Err(TranslationsError::ImportRejected(rejections)) if rejections.len() == 1));
         assert!(
             service
-                .list("", false)
+                .list("", None)
                 .await
                 .unwrap()
                 .iter()
-                .all(|translation| !translation.customized)
+                .all(|translation| !translation.is_in(TranslationStatus::Customized))
         );
     }
 
@@ -232,7 +243,7 @@ mod tests {
         translations.synchronize().await.unwrap();
 
         translations
-            .update("greeting", text("Witaj {name}", "Hello {name}"))
+            .customize("greeting", Language::Pl, "Witaj {name}")
             .await
             .unwrap();
         translations.synchronize().await.unwrap();
@@ -241,10 +252,10 @@ mod tests {
             "Witaj {name}"
         );
 
-        translations.reset("greeting").await.unwrap();
+        translations.reset("greeting", Language::Pl).await.unwrap();
         assert_eq!(
-            translations.catalogue(Language::En).await.unwrap()["greeting"],
-            "Hi {name}"
+            translations.catalogue(Language::Pl).await.unwrap()["greeting"],
+            "Cześć {name}"
         );
     }
 
@@ -256,7 +267,7 @@ mod tests {
 
         assert_eq!(translations.catalogue(Language::Pl).await.unwrap().len(), 1);
         assert_eq!(translations.catalogue(Language::En).await.unwrap().len(), 2);
-        let missing = translations.list("", true).await.unwrap();
+        let missing = translations.list("", Some(TranslationStatus::Missing)).await.unwrap();
         assert_eq!(
             missing.iter().map(|found| found.key.as_str()).collect::<Vec<_>>(),
             ["one"]
@@ -268,7 +279,7 @@ mod tests {
         let translations = service(&[], InMemoryTranslations::default());
 
         assert_eq!(
-            translations.update("missing", text("a", "b")).await,
+            translations.customize("missing", Language::Pl, "a").await,
             Err(TranslationsError::NotFound)
         );
     }

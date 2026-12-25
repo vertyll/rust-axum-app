@@ -14,7 +14,6 @@ use crate::backend::{BackendError, proxy};
 use crate::components::alert::{alert, alert_description};
 use crate::components::badge::{BadgeVariant, badge};
 use crate::components::button::{ButtonSize, ButtonVariant, button, button_variants};
-use crate::components::checkbox::checkbox;
 use crate::components::data_table::data_table;
 use crate::components::feedback::problem_alert;
 use crate::components::field::{field_description, field_label};
@@ -22,7 +21,8 @@ use crate::components::icon::{Icon, IconSize, icon};
 use crate::components::input::input;
 use crate::components::page_header::page_header;
 use crate::components::pagination::{DEFAULT_PAGE_SIZE, PageInfo, load_page, page_request, pagination};
-use crate::components::row_actions::{icon_link, icon_note, icon_submit};
+use crate::components::row_actions::{icon_link, icon_note};
+use crate::components::select::select;
 use crate::components::table::{table_body, table_cell, table_head, table_header, table_row};
 use crate::forms::form_failure;
 use crate::i18n::{Lang, texts};
@@ -38,19 +38,10 @@ struct ImportedQuery {
 pub(crate) async fn translations(cx: &Cx) -> Result<impl View> {
     let current = require_permission(cx, Permission::TranslationsView).await?;
     let texts = texts(cx).await?;
-    let imported = topcoat::router::query_params::<ImportedQuery>(cx)?;
-    let summary = imported.updated.zip(imported.unchanged).map(|(updated, unchanged)| {
-        texts.t_with(
-            "admin.translations.spreadsheet.summary",
-            vec![
-                ("updated", i64::from(updated).into()),
-                ("unchanged", i64::from(unchanged).into()),
-            ],
-        )
-    });
+    let summary = import_summary(cx).await?;
     let rejections = form_failure(cx).map_or_default(|failure| catalog::rejections(&failure.problem));
     let query = signal(cx, String::new);
-    let only_missing = signal(cx, || false);
+    let status = signal(cx, String::new);
     let page = signal(cx, || 1_usize);
     let page_size = signal(cx, || DEFAULT_PAGE_SIZE);
 
@@ -106,26 +97,51 @@ pub(crate) async fn translations(cx: &Cx) -> Result<impl View> {
                     }
                 )
             </div>
-            <label class="mt-3 flex w-fit items-center gap-2 text-sm">
-                checkbox(
-                    attrs: attributes! {
-                        autocomplete="off"
-                        @change=$(|e: Event| {
-                            only_missing.set(e.target.checked);
-                            page.set(1);
-                        })
-                    }
-                )
-                (texts.t("admin.translations.only_missing"))
+            <label for="status" class="mt-3 mb-2 block text-sm font-medium">
+                (texts.t("admin.translations.status.label"))
             </label>
+            select(
+                attrs: attributes! {
+                    id="status"
+                    autocomplete="off"
+                    class="max-w-md"
+                    @change=$(|e: Event| {
+                        status.set(e.target.value);
+                        page.set(1);
+                    })
+                },
+                <option value="">(texts.t("admin.translations.status.any"))</option>
+                <option value="missing">(texts.t("admin.translations.missing"))</option>
+                <option value="outdated">
+                    (texts.t("admin.translations.outdated.label"))
+                </option>
+                <option value="customized">
+                    (texts.t("admin.translations.customized"))
+                </option>
+            )
         </div>
         message_list(
             query: $(query.get()),
-            only_missing: $(only_missing.get()),
+            status: $(status.get()),
             page: page,
             page_size: page_size
         )
     })
+}
+
+/// What the import just taken changed, when there was one.
+async fn import_summary(cx: &Cx) -> Result<Option<String>> {
+    let texts = texts(cx).await?;
+    let imported = topcoat::router::query_params::<ImportedQuery>(cx)?;
+    Ok(imported.updated.zip(imported.unchanged).map(|(updated, unchanged)| {
+        texts.t_with(
+            "admin.translations.spreadsheet.summary",
+            vec![
+                ("updated", i64::from(updated).into()),
+                ("unchanged", i64::from(unchanged).into()),
+            ],
+        )
+    }))
 }
 
 #[component]
@@ -217,7 +233,7 @@ async fn rejection_table(cx: &Cx, rejections: Vec<Rejection>) -> Result<impl Vie
 pub(crate) async fn message_list(
     cx: &Cx,
     query: String,
-    only_missing: bool,
+    status: String,
     page: Signal<usize>,
     page_size: Signal<usize>,
 ) -> Result<impl View> {
@@ -225,7 +241,7 @@ pub(crate) async fn message_list(
     let texts = texts(cx).await?;
     let may_edit = current.may(Permission::TranslationsEdit);
     let request = page_request(page.get(), page_size.get());
-    let paged = load_page(request, |request| catalog::list(cx, &query, only_missing, request))
+    let paged = load_page(request, |request| catalog::list(cx, &query, &status, request))
         .await
         .map_err(BackendError::into_page_error)?;
 
@@ -256,11 +272,6 @@ async fn message_card(cx: &Cx, message: Translation, may_edit: bool) -> Result<i
         translation_key::translation_key: &message.key,
     )
     .resolve(cx);
-    let reset = href!(
-        translation_key::reset::reset_translation,
-        translation_key::translation_key: &message.key,
-    )
-    .resolve(cx);
     Ok(view! {
         <li
             id=(format!("message-{}", message.key))
@@ -271,19 +282,6 @@ async fn message_card(cx: &Cx, message: Translation, may_edit: bool) -> Result<i
                     (message.key.as_str())
                 </span>
                 <div class="flex shrink-0 items-center gap-1">
-                    if message.customized {
-                        badge(
-                            variant: BadgeVariant::Secondary,
-                            (texts.t("admin.translations.customized"))
-                        )
-                        if may_edit {
-                            icon_submit(
-                                action: reset,
-                                name: Icon::ArrowPath,
-                                label: texts.t("admin.translations.edit.reset")
-                            )
-                        }
-                    }
                     if message.locked {
                         icon_note(
                             name: Icon::LockClosed,
@@ -305,33 +303,44 @@ async fn message_card(cx: &Cx, message: Translation, may_edit: bool) -> Result<i
                     }
                 </div>
             </div>
-            <dl class="grid grid-cols-[2.5rem_1fr] gap-x-3 gap-y-2 text-sm">
-                <dt class="text-xs font-semibold text-muted-foreground uppercase">
-                    (Lang::Pl.code())
-                </dt>
-                message_text(lang: Lang::Pl, text: &message.message.pl)
-                <dt class="text-xs font-semibold text-muted-foreground uppercase">
-                    (Lang::En.code())
-                </dt>
-                message_text(lang: Lang::En, text: &message.message.en)
+            <dl
+                class="grid grid-cols-[2.5rem_1fr] items-baseline gap-x-3 gap-y-2 text-sm"
+            >
+                for lang in Lang::ALL {
+                    <dt class="text-xs font-semibold text-muted-foreground uppercase">
+                        (lang.code())
+                    </dt>
+                    message_text(message: &message, lang: lang)
+                }
             </dl>
         </li>
     })
 }
 
+/// What the message says in one language, and how that stands to its default.
 #[component]
-async fn message_text(cx: &Cx, lang: Lang, text: &str) -> Result<impl View> {
+async fn message_text(cx: &Cx, message: &Translation, lang: Lang) -> Result<impl View> {
     let texts = texts(cx).await?;
     Ok(view! {
-        if text.trim().is_empty() {
-            <dd>
+        <dd class="flex min-w-0 flex-wrap items-baseline gap-2">
+            if message.message.has(lang) {
+                <span lang=(lang.code()) class="min-w-0 break-words">
+                    (message.message.get(lang))
+                </span>
+            } else {
                 badge(
                     variant: BadgeVariant::Outline,
                     (texts.t("admin.translations.missing"))
                 )
-            </dd>
-        } else {
-            <dd lang=(lang.code()) class="break-words">(text)</dd>
-        }
+            }
+            if message.outdated_default(lang).is_some() {
+                badge((texts.t("admin.translations.outdated.label")))
+            } else if message.is_customized(lang) {
+                badge(
+                    variant: BadgeVariant::Secondary,
+                    (texts.t("admin.translations.customized"))
+                )
+            }
+        </dd>
     })
 }
