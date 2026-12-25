@@ -56,7 +56,7 @@ pub(crate) async fn translation(cx: &Cx) -> Result<impl View> {
     let is_added = |lang: Lang| may_edit && (added.as_deref() == Some(lang.code()) || refused_text(cx, lang).is_some());
     let (shown, missing): (Vec<Lang>, Vec<Lang>) = Lang::ALL
         .into_iter()
-        .partition(|lang| message.message.has(*lang) || is_added(*lang));
+        .partition(|lang| message.has_text(*lang) || is_added(*lang));
 
     Ok(view! {
         page_header(
@@ -126,9 +126,9 @@ async fn add_language(cx: &Cx, message_key: &str, missing: Vec<Lang>) -> Result<
 async fn message_text(cx: &Cx, message: &Translation, lang: Lang, may_edit: bool) -> Result<impl View> {
     let texts = texts(cx).await?;
     let id = format!("text-{}", lang.code());
-    let current = message.message.get(lang);
-    let default = message.default.get(lang);
-    let has_default = message.default.has(lang);
+    let current = message.text(lang);
+    let default = message.default_text(lang);
+    let has_default = message.has_default(lang);
     let refused = refused_text(cx, lang);
     let is_refused = refused.is_some();
     let value = refused.unwrap_or_else(|| current.to_owned());
@@ -220,8 +220,8 @@ async fn message_text(cx: &Cx, message: &Translation, lang: Lang, may_edit: bool
 #[component]
 async fn outdated_text(cx: &Cx, message: &Translation, lang: Lang, save: &str, reset: &str) -> Result<impl View> {
     let texts = texts(cx).await?;
-    let current = message.message.get(lang);
-    let default = message.default.get(lang);
+    let current = message.text(lang);
+    let default = message.default_text(lang);
     let described = |text: &str| {
         if text.trim().is_empty() {
             texts.t("admin.translations.outdated.no_text")
@@ -268,7 +268,7 @@ async fn outdated_text(cx: &Cx, message: &Translation, lang: Lang, save: &str, r
                             size: ButtonSize::Sm,
                             attrs: attributes! { type="submit" },
                             (texts.t(
-                                if message.default.has(lang) {
+                                if message.has_default(lang) {
                                     "admin.translations.outdated.take"
                                 } else {
                                     "admin.translations.edit.remove"

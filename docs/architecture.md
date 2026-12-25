@@ -103,7 +103,9 @@ Files and accounts, which grow with use, are paged by the database, with `LIMIT`
 come first, accounts in the order they were mirrored. Roles and messages, bounded by the code and the configuration, are
 paged in memory, and `/api/admin/translations` also takes `q`, which keeps the messages whose key or text, in either
 language, holds it, and `status`, `missing`, `outdated` or `customized`, which keeps those that are so in one of the
-languages. `PageRequest` and `PageResult` are in `shared_kernel`, `PageQuery` and `PageResponse` in `shared_http`.
+languages. A message comes with its `translations`, one for each language: the `text` shown, the `default_text`, whether
+it is `customized`, and the `overridden_default` of an outdated one. `PageRequest` and `PageResult` are in
+`shared_kernel`, `PageQuery` and `PageResponse` in `shared_http`.
 
 ## Errors are message keys
 

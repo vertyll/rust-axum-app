@@ -1,5 +1,3 @@
-use std::collections::BTreeMap;
-
 use reqwest::multipart::{Form, Part};
 use reqwest::{Body, Method};
 use serde::{Deserialize, Serialize};
@@ -12,49 +10,61 @@ use crate::i18n::Lang;
 #[derive(Debug, Clone, Deserialize)]
 pub struct Translation {
     pub key: String,
-    pub message: LocalizedText,
-    pub default: LocalizedText,
-    /// The codes of the languages an administrator has worded differently from
-    /// the default.
-    pub customized: Vec<String>,
-    /// Those of them whose default has changed since, each with the default it
-    /// was written against.
-    pub outdated: BTreeMap<String, String>,
+    /// One for each language of the application.
+    pub translations: Vec<KeyTranslation>,
     /// Whether it changes only with the code, and nobody may edit it.
     pub locked: bool,
 }
 
+/// What a key says in one language.
 #[derive(Debug, Clone, Deserialize)]
-pub struct LocalizedText {
-    pub pl: String,
-    pub en: String,
-}
-
-impl LocalizedText {
-    #[must_use]
-    pub fn get(&self, lang: Lang) -> &str {
-        match lang {
-            Lang::Pl => &self.pl,
-            Lang::En => &self.en,
-        }
-    }
-
-    #[must_use]
-    pub fn has(&self, lang: Lang) -> bool {
-        !self.get(lang).trim().is_empty()
-    }
+pub struct KeyTranslation {
+    pub language: String,
+    pub text: String,
+    pub default_text: String,
+    /// Whether an administrator has worded it differently from the default.
+    pub customized: bool,
+    /// The default it was written against, once there is another one; it may
+    /// have been empty.
+    pub overridden_default: Option<String>,
 }
 
 impl Translation {
+    fn of(&self, lang: Lang) -> Option<&KeyTranslation> {
+        self.translations.iter().find(|each| each.language == lang.code())
+    }
+
+    /// Empty where there is none.
+    #[must_use]
+    pub fn text(&self, lang: Lang) -> &str {
+        self.of(lang).map_or("", |each| &each.text)
+    }
+
+    #[must_use]
+    pub fn has_text(&self, lang: Lang) -> bool {
+        !self.text(lang).trim().is_empty()
+    }
+
+    /// Empty where there is none.
+    #[must_use]
+    pub fn default_text(&self, lang: Lang) -> &str {
+        self.of(lang).map_or("", |each| &each.default_text)
+    }
+
+    #[must_use]
+    pub fn has_default(&self, lang: Lang) -> bool {
+        !self.default_text(lang).trim().is_empty()
+    }
+
     #[must_use]
     pub fn is_customized(&self, lang: Lang) -> bool {
-        self.customized.iter().any(|code| code == lang.code())
+        self.of(lang).is_some_and(|each| each.customized)
     }
 
     /// The default the text was written against, once there is another one.
     #[must_use]
     pub fn outdated_default(&self, lang: Lang) -> Option<&str> {
-        self.outdated.get(lang.code()).map(String::as_str)
+        self.of(lang)?.overridden_default.as_deref()
     }
 }
 

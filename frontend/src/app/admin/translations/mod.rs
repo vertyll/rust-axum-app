@@ -323,9 +323,9 @@ async fn message_text(cx: &Cx, message: &Translation, lang: Lang) -> Result<impl
     let texts = texts(cx).await?;
     Ok(view! {
         <dd class="flex min-w-0 flex-wrap items-baseline gap-2">
-            if message.message.has(lang) {
+            if message.has_text(lang) {
                 <span lang=(lang.code()) class="min-w-0 break-words">
-                    (message.message.get(lang))
+                    (message.text(lang))
                 </span>
             } else {
                 badge(
