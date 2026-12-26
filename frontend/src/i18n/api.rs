@@ -13,7 +13,7 @@ struct Catalogue {
 }
 
 pub async fn catalog(cx: &Cx, lang: Lang) -> Result<BTreeMap<String, String>, BackendError> {
-    let path = format!("/api/translations/{}", lang.code());
+    let path = format!("/translations/{}", lang.code());
     let catalogue: Catalogue = backend::json(cx, backend::public_request(cx, Method::GET, &path)).await?;
     Ok(catalogue.entries)
 }

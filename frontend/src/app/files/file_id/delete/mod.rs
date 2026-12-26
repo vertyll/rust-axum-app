@@ -10,7 +10,7 @@ use crate::forms::{done, refused};
 #[route(POST)]
 pub(crate) async fn delete_file(cx: &Cx) -> Result<()> {
     require_permission(cx, Permission::FilesManage).await?;
-    let id = *file_id(cx)?;
+    let id = file_id(cx);
     match api::delete(cx, id).await {
         Ok(()) => done(href!(super::super::files).resolve(cx)),
         Err(err) => Err(refused(cx, href!(super::file, file_id: id).resolve(cx), err)),

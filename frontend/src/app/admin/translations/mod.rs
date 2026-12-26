@@ -111,11 +111,11 @@ pub(crate) async fn translations(cx: &Cx) -> Result<impl View> {
                     })
                 },
                 <option value="">(texts.t("admin.translations.status.any"))</option>
-                <option value="missing">(texts.t("admin.translations.missing"))</option>
-                <option value="outdated">
+                <option value="MISSING">(texts.t("admin.translations.missing"))</option>
+                <option value="OUTDATED">
                     (texts.t("admin.translations.outdated.label"))
                 </option>
-                <option value="customized">
+                <option value="CUSTOMIZED">
                     (texts.t("admin.translations.customized"))
                 </option>
             )

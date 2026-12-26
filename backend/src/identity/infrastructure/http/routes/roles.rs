@@ -1,10 +1,11 @@
 //! Roles and what they grant, and who holds which role. The composition
-//! root nests these under `/api/admin`, behind the auth layer.
+//! root nests these under `/admin`, behind the auth layer.
 
 use std::sync::Arc;
 
 use axum::extract::State;
-use axum::http::StatusCode;
+use axum::http::{StatusCode, header};
+use axum::response::IntoResponse;
 use axum::routing::{get, put};
 use axum::{Json, Router};
 use validator::Validate;
@@ -59,10 +60,12 @@ async fn create_role<P: IdentityPorts>(
     State(identity): Identity<P>,
     Permitted(_caller, _): Permitted<RolesManage>,
     JsonBody(request): JsonBody<NewRoleRequest>,
-) -> Result<(StatusCode, Json<RoleResponse>), ApiError> {
+) -> Result<impl IntoResponse, ApiError> {
     request.validate()?;
     let role = identity.create_role(request.into()).await?;
-    Ok((StatusCode::CREATED, Json(role.into())))
+    // Relative to the request, so the prefix the front-end removed stays right.
+    let location = [(header::LOCATION, format!("roles/{}", role.name))];
+    Ok((StatusCode::CREATED, location, Json(RoleResponse::from(role))))
 }
 
 async fn update_role<P: IdentityPorts>(

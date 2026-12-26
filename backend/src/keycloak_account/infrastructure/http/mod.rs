@@ -1,5 +1,5 @@
 //! The signed-in person's Keycloak account over HTTP: `GET /me/second-factor`
-//! and `PUT /me/language`, nested by the composition root under `/api/users`
+//! and `PUT /me/language`, nested by the composition root under `/users`
 //! behind the auth guard.
 
 mod error;

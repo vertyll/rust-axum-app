@@ -3,7 +3,9 @@
 //! here, every API call is same-origin, and Keycloak returns to
 //! `/api/auth/callback` on this address.
 //!
-//! The request goes on as the browser sent it, its `Sec-Fetch-Site` and
+//! The API stands at the root of the back-end; the prefix `/api`, which only
+//! tells it apart from the pages, ends here. Otherwise the request goes on as
+//! the browser sent it, its `Sec-Fetch-Site` and
 //! `X-XSRF-TOKEN` included and no token added, so the back-end's own
 //! cross-site checks still apply; only the hop-by-hop headers are dropped.
 //! Redirects come back to the browser unfollowed.
@@ -34,8 +36,13 @@ const HOP_BY_HOP: [&str; 8] = [
     "upgrade",
 ];
 
+/// The API, without its prefix. The files under `/uploads` are not of the API,
+/// and only [`uploads`] adds the headers that keep a browser from rendering one.
 #[route(* "/api/{*rest}")]
 pub async fn api(cx: &Cx, body: Body) -> Result<Response> {
+    if leads_to_uploads(uri(cx).path()) {
+        return Err(not_found().into());
+    }
     forward(cx, body).await
 }
 
@@ -73,7 +80,8 @@ pub async fn forward_changed(
     if has_dot_segment(uri(cx).path()) {
         return Err(not_found().into());
     }
-    let mut path_and_query = uri(cx).path_and_query().map_or("/", |path| path.as_str()).to_owned();
+    let sent = uri(cx).path_and_query().map_or("/", |path| path.as_str());
+    let mut path_and_query = without_prefix(sent).to_owned();
     let mut request_headers = passed_on(headers(cx));
     change(&mut path_and_query, &mut request_headers);
 
@@ -105,6 +113,21 @@ pub async fn forward_changed(
     let response_headers = passed_on(response.headers());
     *response.headers_mut() = response_headers;
     Ok(response.map(Body::new))
+}
+
+/// The path as the back-end knows it.
+fn without_prefix(path_and_query: &str) -> &str {
+    match path_and_query.strip_prefix("/api") {
+        Some(rest) if rest.starts_with('/') => rest,
+        _ => path_and_query,
+    }
+}
+
+fn leads_to_uploads(path: &str) -> bool {
+    without_prefix(path)
+        .split('/')
+        .find(|segment| !segment.is_empty())
+        .is_some_and(|first| first == "uploads" || first.contains('%'))
 }
 
 fn has_dot_segment(path: &str) -> bool {
@@ -140,7 +163,7 @@ fn passed_on(headers: &HeaderMap) -> HeaderMap {
 mod tests {
     use topcoat::router::header::{HeaderMap, HeaderValue};
 
-    use super::{has_dot_segment, passed_on};
+    use super::{has_dot_segment, leads_to_uploads, passed_on, without_prefix};
 
     #[test]
     fn drops_hop_by_hop_headers_and_those_connection_names() {
@@ -157,6 +180,21 @@ mod tests {
         assert_eq!(passed.len(), 2);
         assert_eq!(passed["cookie"], "__Host-RUST_AXUM_APP_SESSION=abc");
         assert_eq!(passed["sec-fetch-site"], "same-origin");
+    }
+
+    #[test]
+    fn the_prefix_of_the_api_ends_here() {
+        assert_eq!(without_prefix("/api/files?limit=5"), "/files?limit=5");
+        assert_eq!(without_prefix("/uploads/key?sig=1"), "/uploads/key?sig=1");
+        assert_eq!(without_prefix("/apiary"), "/apiary");
+    }
+
+    #[test]
+    fn an_uploaded_file_is_not_reached_through_the_api() {
+        assert!(leads_to_uploads("/api/uploads/key"));
+        assert!(leads_to_uploads("/api//uploads/key"));
+        assert!(leads_to_uploads("/api/%75ploads/key"));
+        assert!(!leads_to_uploads("/api/files/7"));
     }
 
     #[test]

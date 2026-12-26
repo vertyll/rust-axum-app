@@ -27,9 +27,9 @@ flowchart LR
 | `backend` ([back-end](../backend/README.md))    | an Axum API over PostgreSQL and Redis, built as the modular monolith below |
 
 The browser talks only to the front-end. It renders each page on the server, calling the back-end's API with the
-browser's session cookie, and passes `/api/*` and `/uploads/*` on to the back-end, so the back-end's
-cookies are set on the front-end's address and every call is same-origin. The front-end holds no token and no session
-of its own.
+browser's session cookie, and passes `/api/*`, without the prefix, and `/uploads/*` on to the back-end, so the
+back-end's cookies are set on the front-end's address and every call is same-origin. The front-end holds no token and no
+session of its own.
 
 ## A modular monolith with hexagonal modules
 
@@ -84,22 +84,34 @@ their extractors are the reference.
 A handler states what it needs through its extractor: `Auth` for a signed-in caller, `Permitted<P>` for a caller whose
 roles grant the permission `P`. Each module declares the permissions it checks: [Authorization](authorization.md).
 
+## The endpoints keep to one shape
+
+- The paths stand at the root, without a version or an `/api` prefix; the front-end adds and removes the prefix, which
+  tells the API apart from its pages.
+- Fields and parameters are in `snake_case`, and the constants of an enumeration in `UPPER_SNAKE_CASE`.
+- An identifier is a string in JSON, whatever the database keeps; a path whose identifier is none answers `404`.
+- `PUT` takes a whole resource; `PATCH /files/{id}` takes only the fields that change.
+- What a request does to a resource is a resource of its own, a noun: `PUT /files/{id}/confirmation`,
+  `PUT /files/{id}/soft-deletion`, `POST /admin/translations/imports`.
+- A new role is named in `Location`, relative to the request, so the prefix the front-end removed stays right.
+
 ## Collections are paged
 
-`GET /api/files`, `/api/users`, `/api/admin/roles` and `/api/admin/translations` take `page`, from 0, and `size`, 1
-to 100 and 20 by default; a size out of range is a validation problem. They answer one page with its totals:
+`GET /files`, `/users`, `/admin/roles` and `/admin/translations` take `offset`, how many entries to skip, and `limit`,
+how many to give, 1 to 100 and 20 by default; a limit out of range is a validation problem. They answer one page with
+its totals:
 
 ```json
 {
-  "items": [{ "id": 7, "original_name": "report.pdf" }],
-  "pagination": { "total": 57, "page": 0, "page_size": 20, "total_pages": 3, "has_more": true }
+  "items": [{ "id": "7", "original_name": "report.pdf" }],
+  "pagination": { "total": 57, "offset": 0, "limit": 20 }
 }
 ```
 
 Files and accounts, which grow with use, are paged by the database, with `LIMIT`, `OFFSET` and a count; the newest files
 come first, accounts in the order they were mirrored. Roles and messages, bounded by the code and the configuration, are
-paged in memory, and `/api/admin/translations` also takes `q`, which keeps the messages whose key or text, in either
-language, holds it, and `status`, `missing`, `outdated` or `customized`, which keeps those that are so in one of the
+paged in memory, and `/admin/translations` also takes `q`, which keeps the messages whose key or text, in either
+language, holds it, and `status`, `MISSING`, `OUTDATED` or `CUSTOMIZED`, which keeps those that are so in one of the
 languages. A message comes with its `translations`, one for each language: the `text` shown, the `default_text`, whether
 it is `customized`, and the `overridden_default` of an outdated one. `PageRequest` and `PageResult` are in
 `shared_kernel`, `PageQuery` and `PageResponse` in `shared_http`.

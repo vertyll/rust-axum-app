@@ -113,13 +113,10 @@ mod tests {
 
     #[test]
     fn the_theme_of_the_reader_replaces_any_the_request_carried() {
+        assert_eq!(with_theme("/auth/authorize", Theme::Dark), "/auth/authorize?theme=dark");
         assert_eq!(
-            with_theme("/api/auth/authorize", Theme::Dark),
-            "/api/auth/authorize?theme=dark"
-        );
-        assert_eq!(
-            with_theme("/api/auth/authorize?register=true&theme=light", Theme::System),
-            "/api/auth/authorize?register=true&theme=system"
+            with_theme("/auth/authorize?register=true&theme=light", Theme::System),
+            "/auth/authorize?register=true&theme=system"
         );
     }
 }

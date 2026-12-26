@@ -3,7 +3,7 @@
 The application never handles a credential. Keycloak (realm `rust-axum-app`) owns every page that touches one: sign-up,
 sign-in, email verification, password reset, two-factor authentication and acceptance of the terms of use. The
 back-end is a BFF: it runs the sign-in, keeps the tokens on the server and gives the browser only a session cookie. The
-browser reaches it through the front-end, which passes `/api/*` on unchanged:
+browser reaches it through the front-end, which passes `/api/*` on without the prefix:
 [Architecture: Two applications](architecture.md#two-applications).
 
 ## Signing in
@@ -39,7 +39,7 @@ sequenceDiagram
    ([Account actions](#account-actions)); any other value is dropped. The `Accept-Language`
    header picks Keycloak's language when it is `pl` or `en`, as `ui_locales`. Keycloak shows a signed-in person the
    language stored on their account instead, so before a `kc_action` the front-end stores that language there, through
-   `PUT /api/users/me/language`. `return_to` names the page to come back to: a path on the front-end's own site, kept
+   `PUT /users/me/language`. `return_to` names the page to come back to: a path on the front-end's own site, kept
    in the session, and dropped when it is anything else, so the sign-in cannot send the browser elsewhere. The
    front-end passes the page the reader is on with every sign-in, and a page that needs a session answers a signed-out
    reader with `303` to the sign-in, so they come back to that page signed in.
@@ -61,7 +61,7 @@ requests](../backend/src/identity/docs/mechanisms/cross-site-requests.md#the-csr
 ## Account actions
 
 The account page changes the password and turns the second factor on and off on Keycloak's own pages, so no password
-and no TOTP secret passes through the application. `GET /api/users/me/second-factor`, of the `keycloak_account`
+and no TOTP secret passes through the application. `GET /users/me/second-factor`, of the `keycloak_account`
 module, reads the caller's OTP credential
 from Keycloak's account API (`/realms/<realm>/account/credentials`) with the caller's own access token, which carries
 the `account` audience and the `manage-account` role every account gets, so the application needs no right to read
@@ -126,7 +126,7 @@ in the cookie `ui_locale_rust-axum-app`, which both write, under the same domain
 front-end writes it with its own `lang` cookie when the reader picks a language and reads it on every page, and
 `language.js` writes it on a choice in Keycloak's menu. Keycloak shows the sign-in page in `ui_locales` and a signed-in
 person their account's language, so the front-end stores a signed-in reader's choice there at once, through `PUT
-/api/users/me/language`, and again before a `kc_action`.
+/users/me/language`, and again before a `kc_action`.
 
 `template.ftl` is a copy of `keycloak.v2`'s own, changed only where it says `rust-axum-app`. Keycloak builds its pages
 from that template, so after an upgrade of Keycloak the copy is compared with the new release's and brought up to date.

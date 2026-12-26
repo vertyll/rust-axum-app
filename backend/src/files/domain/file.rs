@@ -17,7 +17,7 @@ impl fmt::Display for FileId {
 /// Where a file's bytes live. Each file keeps the storage it was uploaded to, so
 /// changing the storage for new uploads leaves the older files readable.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "UPPERCASE")]
 pub enum StorageKind {
     Local,
     S3,

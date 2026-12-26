@@ -10,7 +10,7 @@ use topcoat::view::{View, component, view};
 
 use super::dropdown::{DROPDOWN_ITEM, DROPDOWN_ITEM_ACTIVE, dropdown};
 use super::icon::{Icon, IconSize, icon};
-use crate::backend::{BackendError, Page, PageRequest};
+use crate::backend::{BackendError, Page, PageRequest, Pagination};
 use crate::i18n::texts;
 
 pub const PAGE_SIZES: [usize; 5] = [5, 10, 25, 50, 100];
@@ -20,8 +20,8 @@ pub const DEFAULT_PAGE_SIZE: usize = 10;
 pub const MAX_PAGE_SIZE: u32 = 100;
 
 /// The request for the page the reader asked for. Both numbers come from the
-/// browser, so a size not offered falls back to the default, and the page,
-/// which counts from 1 here, from 0 at the back-end.
+/// browser, so a size not offered falls back to the default. The back-end takes
+/// how many items to skip, where the page counts from 1.
 #[must_use]
 pub fn page_request(page: usize, size: usize) -> PageRequest {
     let size = if PAGE_SIZES.contains(&size) {
@@ -30,8 +30,8 @@ pub fn page_request(page: usize, size: usize) -> PageRequest {
         DEFAULT_PAGE_SIZE
     };
     PageRequest {
-        page: u32::try_from(page.max(1) - 1).unwrap_or(u32::MAX),
-        size: u32::try_from(size).expect("the page sizes offered are small"),
+        offset: u32::try_from((page.max(1) - 1).saturating_mul(size)).unwrap_or(u32::MAX),
+        limit: u32::try_from(size).expect("the page sizes offered are small"),
     }
 }
 
@@ -43,10 +43,10 @@ where
     Fut: Future<Output = Result<Page<T>, BackendError>>,
 {
     let page = fetch(request).await?;
-    match u32::try_from(page.pagination.total_pages) {
-        Ok(pages) if pages > 0 && request.page >= pages => {
+    match u32::try_from(page.pagination.total) {
+        Ok(total) if total > 0 && request.offset >= total => {
             fetch(PageRequest {
-                page: pages - 1,
+                offset: (total - 1) / request.limit * request.limit,
                 ..request
             })
             .await
@@ -66,12 +66,13 @@ pub struct PageInfo {
 
 impl<T> From<&Page<T>> for PageInfo {
     fn from(page: &Page<T>) -> Self {
+        let Pagination { total, offset, limit } = page.pagination;
         let count = |value: u64| usize::try_from(value).unwrap_or(usize::MAX);
         Self {
-            current: page.pagination.page as usize + 1,
-            pages: count(page.pagination.total_pages).max(1),
-            size: page.pagination.page_size as usize,
-            total: count(page.pagination.total),
+            current: (offset / limit) as usize + 1,
+            pages: count(total.div_ceil(u64::from(limit))).max(1),
+            size: limit as usize,
+            total: count(total),
         }
     }
 }
@@ -193,13 +194,13 @@ mod tests {
     use crate::backend::PageRequest;
 
     #[test]
-    fn the_first_page_here_is_page_zero_at_the_back_end() {
-        assert_eq!(page_request(3, 25), PageRequest { page: 2, size: 25 });
-        assert_eq!(page_request(0, 25).page, 0);
+    fn a_page_skips_the_items_of_those_before_it() {
+        assert_eq!(page_request(3, 25), PageRequest { offset: 50, limit: 25 });
+        assert_eq!(page_request(0, 25).offset, 0);
     }
 
     #[test]
     fn a_size_not_offered_falls_back_to_the_default() {
-        assert_eq!(page_request(1, 7).size as usize, DEFAULT_PAGE_SIZE);
+        assert_eq!(page_request(1, 7).limit as usize, DEFAULT_PAGE_SIZE);
     }
 }

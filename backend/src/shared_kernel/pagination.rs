@@ -4,40 +4,31 @@ pub const MAX_PAGE_SIZE: u32 = 100;
 #[error("a page holds 1 to {MAX_PAGE_SIZE} items")]
 pub struct InvalidPageSize;
 
-/// Which page to read: `page` counts from 0, `size` is 1 to [`MAX_PAGE_SIZE`].
+/// Which part of a list to read: how many items to skip, and how many to give,
+/// 1 to [`MAX_PAGE_SIZE`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PageRequest {
-    page: u32,
-    size: u32,
+    offset: u32,
+    limit: u32,
 }
 
 impl PageRequest {
-    pub fn new(page: u32, size: u32) -> Result<Self, InvalidPageSize> {
-        if (1..=MAX_PAGE_SIZE).contains(&size) {
-            Ok(Self { page, size })
+    pub fn new(offset: u32, limit: u32) -> Result<Self, InvalidPageSize> {
+        if (1..=MAX_PAGE_SIZE).contains(&limit) {
+            Ok(Self { offset, limit })
         } else {
             Err(InvalidPageSize)
         }
     }
 
     #[must_use]
-    pub fn page(self) -> u32 {
-        self.page
-    }
-
-    #[must_use]
-    pub fn size(self) -> u32 {
-        self.size
-    }
-
-    #[must_use]
     pub fn offset(self) -> usize {
-        self.page as usize * self.size as usize
+        self.offset as usize
     }
 
     #[must_use]
     pub fn limit(self) -> usize {
-        self.size as usize
+        self.limit as usize
     }
 
     /// The page of a collection already in memory, for one bounded by the
@@ -54,8 +45,8 @@ impl PageRequest {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PageResult<T> {
     pub items: Vec<T>,
-    pub page: u32,
-    pub size: u32,
+    pub offset: u32,
+    pub limit: u32,
     pub total: u64,
 }
 
@@ -64,23 +55,18 @@ impl<T> PageResult<T> {
     pub fn new(items: Vec<T>, request: PageRequest, total: u64) -> Self {
         Self {
             items,
-            page: request.page,
-            size: request.size,
+            offset: request.offset,
+            limit: request.limit,
             total,
         }
-    }
-
-    #[must_use]
-    pub fn total_pages(&self) -> u64 {
-        self.total.div_ceil(u64::from(self.size))
     }
 
     #[must_use]
     pub fn map<U>(self, f: impl FnMut(T) -> U) -> PageResult<U> {
         PageResult {
             items: self.items.into_iter().map(f).collect(),
-            page: self.page,
-            size: self.size,
+            offset: self.offset,
+            limit: self.limit,
             total: self.total,
         }
     }
@@ -99,15 +85,15 @@ mod tests {
 
     #[test]
     fn slices_the_requested_page_and_counts_the_whole() {
-        let page = PageRequest::new(2, 10).unwrap().slice((1..=23).collect::<Vec<_>>());
+        let page = PageRequest::new(20, 10).unwrap().slice((1..=23).collect::<Vec<_>>());
 
         assert_eq!(page.items, [21, 22, 23]);
-        assert_eq!((page.total, page.total_pages()), (23, 3));
+        assert_eq!((page.offset, page.limit, page.total), (20, 10, 23));
     }
 
     #[test]
     fn a_page_past_the_end_is_empty_but_still_counts_the_whole() {
-        let page = PageRequest::new(9, 10).unwrap().slice((1..=23).collect::<Vec<_>>());
+        let page = PageRequest::new(90, 10).unwrap().slice((1..=23).collect::<Vec<_>>());
 
         assert_eq!(page.items, Vec::<i32>::new());
         assert_eq!(page.total, 23);

@@ -223,7 +223,7 @@ pub fn router(services: &Services, config: &AppConfig, redis: RedisPool) -> Rout
             config.sessions.inactivity_timeout_seconds,
         )));
 
-    // The account on Keycloak shares `/api/users/me` with the account mirrored here.
+    // The account on Keycloak shares `/users/me` with the account mirrored here.
     let users_routes = identity_http::users_router(services.identity.clone())
         .merge(keycloak_account_http::account_router(services.keycloak_account.clone()))
         .layer(auth_layer.clone());
@@ -239,18 +239,15 @@ pub fn router(services: &Services, config: &AppConfig, redis: RedisPool) -> Rout
 
     // Every route but the local disk's, whose transfers last as long as the file takes.
     let api_routes = Router::new()
+        .nest("/auth", identity_http::auth_router(services.identity.clone(), sign_in))
+        .nest("/users", users_routes)
+        .nest("/files", files_routes)
         .nest(
-            "/api/auth",
-            identity_http::auth_router(services.identity.clone(), sign_in),
-        )
-        .nest("/api/users", users_routes)
-        .nest("/api/files", files_routes)
-        .nest(
-            "/api/translations",
+            "/translations",
             translations_http::translations_public_router(services.translations.clone()),
         )
-        .nest("/api/admin/translations", translations_admin_routes)
-        .nest("/api/admin", roles_routes)
+        .nest("/admin/translations", translations_admin_routes)
+        .nest("/admin", roles_routes)
         .route("/health", get(health))
         .layer(from_fn_with_state(REQUEST_TIMEOUT, timeout::within));
 

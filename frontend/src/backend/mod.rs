@@ -64,8 +64,8 @@ impl BackendError {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct PageRequest {
-    pub page: u32,
-    pub size: u32,
+    pub offset: u32,
+    pub limit: u32,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -74,13 +74,12 @@ pub struct Page<T> {
     pub pagination: Pagination,
 }
 
-/// Where a page stands in the whole collection; the first page is 0.
+/// Where a page stands in the whole collection.
 #[derive(Debug, Clone, Copy, Deserialize)]
 pub struct Pagination {
     pub total: u64,
-    pub page: u32,
-    pub page_size: u32,
-    pub total_pages: u64,
+    pub offset: u32,
+    pub limit: u32,
 }
 
 /// A collection the back end sends whole.

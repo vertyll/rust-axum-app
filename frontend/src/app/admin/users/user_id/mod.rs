@@ -21,13 +21,13 @@ use crate::components::row_actions::icon_submit;
 use crate::components::select::select;
 use crate::i18n::texts;
 
-module_param!(pub user_id: i64 else not_found);
+module_param!(pub user_id);
 
 #[page]
 pub(crate) async fn user(cx: &Cx) -> Result<impl View> {
     let current = require_permission(cx, Permission::UsersView).await?;
     let texts = texts(cx).await?;
-    let id = *user_id(cx)?;
+    let id = user_id(cx);
     let account = api::user(cx, id).await.map_err(BackendError::into_page_error)?;
     let may_manage = current.may(Permission::UsersManage);
     // Offering a role to give needs the list of roles, which `ROLES_VIEW` reads.
@@ -35,8 +35,8 @@ pub(crate) async fn user(cx: &Cx) -> Result<impl View> {
         roles_api::roles(
             cx,
             PageRequest {
-                page: 0,
-                size: MAX_PAGE_SIZE,
+                offset: 0,
+                limit: MAX_PAGE_SIZE,
             },
         )
         .await

@@ -42,7 +42,7 @@ what is missing. A key with no text in any language is a mistake, and the applic
 
 Each language is on its own: a text filled in or changed in Polish does not stop the English one from following its
 default at the next deployment. Each is also saved and given back its default on its own, with `PUT` and `DELETE` on
-`/api/admin/translations/{key}/{language}`.
+`/admin/translations/{key}/{language}`.
 
 ## Outdated overrides
 
@@ -54,9 +54,9 @@ The page of a message shows the old default and the new one, and the administrat
 - to take the new default, by giving the override up.
 
 An override equal to its default is none, so a new default that says the same as the override ends it. A text filled in
-where the language had no default is outdated once the code ships one. `GET /api/admin/translations` answers with the
-old default of each outdated text in `outdated`, and `?status=` lists only the texts that are `missing`, `outdated` or
-`customized`.
+where the language had no default is outdated once the code ships one. `GET /admin/translations` answers with the
+old default of each outdated text in `overridden_default`, and `?status=` lists only the messages with a text that is
+`MISSING`, `OUTDATED` or `CUSTOMIZED`.
 
 Overrides made before this was recorded count from the default they had at that moment, so they become outdated only
 with the next change of it.
@@ -84,8 +84,8 @@ startup. As nobody could fill one in, a test of the composition root fails when 
 
 ## Spreadsheet export and import
 
-`GET /api/admin/translations/export` (`TRANSLATIONS_VIEW`) gives the whole catalog as an XLSX sheet, a row per key with
-the columns `key, pl, en`, and `POST /api/admin/translations/import` (`TRANSLATIONS_EDIT`) takes an edited copy back, in
+`GET /admin/translations/export` (`TRANSLATIONS_VIEW`) gives the whole catalog as an XLSX sheet, a row per key with
+the columns `key, pl, en`, and `POST /admin/translations/imports` (`TRANSLATIONS_EDIT`) takes an edited copy back, in
 the field `file` of a multipart form.
 
 The import takes all of the file or nothing. Every row is checked first, and when anything is wrong the answer is `400`
@@ -111,7 +111,7 @@ The answer to an import that was taken counts the keys, `updated` and `unchanged
 
 ## Who reads it
 
-Clients load one language from `GET /api/translations/{language}` and render every `code` of a problem document with
+Clients load one language from `GET /translations/{language}` and render every `code` of a problem document with
 it. Adding an error to a module is therefore adding its key to the files of that module. The answer carries an `ETag`
 and `Cache-Control: no-cache`, so a browser asks each time whether the texts have changed, and gets an empty `304` when
 they have not.

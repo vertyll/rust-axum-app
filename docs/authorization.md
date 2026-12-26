@@ -109,19 +109,19 @@ grants nothing.
 
 ## Endpoints
 
-| Method and path                             | Needs          | Does                                                    |
-|---------------------------------------------|----------------|---------------------------------------------------------|
-| `GET /api/users/me/permissions`             | a session      | what the caller's roles grant: `unrestricted` and names |
-| `GET /api/users/me/second-factor`           | a session      | whether the caller set up a second factor, and its id   |
-| `PUT /api/users/me/language`                | a session      | stores the caller's language on their Keycloak account  |
-| `GET /api/admin/permissions`                | `ROLES_VIEW`   | the permissions by the module declaring them, `items`   |
-| `GET /api/admin/roles`                      | `ROLES_VIEW`   | every role and what it grants                           |
-| `GET /api/admin/roles/{name}`               | `ROLES_VIEW`   | one role                                                |
-| `POST /api/admin/roles`                     | `ROLES_MANAGE` | makes a role, here and in Keycloak                      |
-| `PUT /api/admin/roles/{name}`               | `ROLES_MANAGE` | sets its description, `unrestricted` and permissions    |
-| `DELETE /api/admin/roles/{name}`            | `ROLES_MANAGE` | removes it, here and in Keycloak                        |
-| `PUT /api/admin/users/{id}/roles/{name}`    | `USERS_MANAGE` | gives the account the role in Keycloak                  |
-| `DELETE /api/admin/users/{id}/roles/{name}` | `USERS_MANAGE` | takes it away in Keycloak                               |
+| Method and path                         | Needs          | Does                                                    |
+|-----------------------------------------|----------------|---------------------------------------------------------|
+| `GET /users/me/permissions`             | a session      | what the caller's roles grant: `unrestricted` and names |
+| `GET /users/me/second-factor`           | a session      | whether the caller set up a second factor, and its id   |
+| `PUT /users/me/language`                | a session      | stores the caller's language on their Keycloak account  |
+| `GET /admin/permissions`                | `ROLES_VIEW`   | the permissions by the module declaring them, `items`   |
+| `GET /admin/roles`                      | `ROLES_VIEW`   | every role and what it grants                           |
+| `GET /admin/roles/{name}`               | `ROLES_VIEW`   | one role                                                |
+| `POST /admin/roles`                     | `ROLES_MANAGE` | makes a role, here and in Keycloak                      |
+| `PUT /admin/roles/{name}`               | `ROLES_MANAGE` | sets its description, `unrestricted` and permissions    |
+| `DELETE /admin/roles/{name}`            | `ROLES_MANAGE` | removes it, here and in Keycloak                        |
+| `PUT /admin/users/{id}/roles/{name}`    | `USERS_MANAGE` | gives the account the role in Keycloak                  |
+| `DELETE /admin/users/{id}/roles/{name}` | `USERS_MANAGE` | takes it away in Keycloak                               |
 
 A role is written as:
 

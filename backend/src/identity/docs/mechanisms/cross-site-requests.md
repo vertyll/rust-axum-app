@@ -33,7 +33,7 @@ The contract is the one a single-page client of a Spring Security API expects:
   header. A request with any other scheme, such as `Basic`, is authenticated by its session and needs the token.
 - The cookie ends with the browser. Each request the session authenticates writes it again when the browser's cookie
   holds another value or none, and gives a session from before the token existed its first one.
-- `POST /api/auth/logout` needs the token as well while someone is signed in, and removes the cookie.
+- `POST /auth/logout` needs the token as well while someone is signed in, and removes the cookie.
 
 The check lives in the `identity` module's HTTP adapter, `infrastructure/http/csrf.rs`, which `authenticate` and the
 sign-out call. It is written for this application rather than taken from a crate: the crates on offer keep the token in

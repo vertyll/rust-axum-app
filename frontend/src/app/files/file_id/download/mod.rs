@@ -13,7 +13,7 @@ use crate::forms::done;
 #[route(GET)]
 pub(crate) async fn download_file(cx: &Cx) -> Result<()> {
     require_permission(cx, Permission::FilesView).await?;
-    let id = *file_id(cx)?;
+    let id = file_id(cx);
     let link = api::download_link(cx, id)
         .await
         .map_err(BackendError::into_page_error)?;

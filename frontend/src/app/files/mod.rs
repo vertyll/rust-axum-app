@@ -147,7 +147,7 @@ async fn files_table(cx: &Cx, texts: &Texts, rows: Vec<StoredFile>) -> Result<im
             table_body(
                 #[key(file.id)]
                 for file in rows {
-                    let page = href!(file_id::file, file_id::file_id: file.id).resolve(
+                    let page = href!(file_id::file, file_id::file_id: &file.id).resolve(
                         cx,
                     );
                     let name_link = page.clone();
@@ -177,7 +177,7 @@ async fn files_table(cx: &Cx, texts: &Texts, rows: Vec<StoredFile>) -> Result<im
                             icon_download(
                                 href: href!(
                                     file_id::download::download_file,
-                                    file_id::file_id: file.id,
+                                    file_id::file_id: &file.id,
                                 ).resolve(
                                     cx,
                                 ),

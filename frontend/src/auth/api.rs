@@ -9,7 +9,7 @@ use crate::backend::{self, BackendError};
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct User {
-    pub id: i64,
+    pub id: String,
     pub email: String,
     pub first_name: String,
     pub last_name: String,
@@ -38,14 +38,14 @@ pub struct Grants {
 }
 
 pub async fn me(cx: &Cx) -> Result<User, BackendError> {
-    backend::json(cx, backend::request(cx, Method::GET, "/api/users/me")).await
+    backend::json(cx, backend::request(cx, Method::GET, "/users/me")).await
 }
 
 pub async fn my_grants(cx: &Cx) -> Result<Grants, BackendError> {
-    backend::json(cx, backend::request(cx, Method::GET, "/api/users/me/permissions")).await
+    backend::json(cx, backend::request(cx, Method::GET, "/users/me/permissions")).await
 }
 
 pub async fn sign_out(cx: &Cx) -> Result<(), BackendError> {
-    backend::send(cx, backend::request(cx, Method::POST, "/api/auth/logout")).await?;
+    backend::send(cx, backend::request(cx, Method::POST, "/auth/logout")).await?;
     Ok(())
 }

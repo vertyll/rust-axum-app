@@ -24,13 +24,13 @@ use crate::components::text_field::text_field;
 use crate::forms::{done, refused_with, typed_or};
 use crate::i18n::{Texts, texts};
 
-module_param!(pub file_id: i64 else not_found);
+module_param!(pub file_id);
 
 #[page]
 pub(crate) async fn file(cx: &Cx) -> Result<impl View> {
     let current = require_permission(cx, Permission::FilesView).await?;
     let texts = texts(cx).await?;
-    let id = *file_id(cx)?;
+    let id = file_id(cx);
     let stored = api::get(cx, id).await.map_err(BackendError::into_page_error)?;
     let may_manage = current.may(Permission::FilesManage);
 
@@ -94,7 +94,7 @@ async fn file_details(cx: &Cx, texts: &Texts, stored: &StoredFile) -> Result<imp
 
 #[component]
 async fn file_changes(cx: &Cx, texts: &Texts, stored: &StoredFile) -> Result<impl View> {
-    let id = stored.id;
+    let id = &stored.id;
     let original_name = typed_or(cx, "original_name", &stored.original_name);
     let mime_type = typed_or(cx, "mime_type", &stored.mime_type);
     let encoding = typed_or(cx, "encoding", &stored.encoding);
@@ -174,7 +174,7 @@ struct FileDetails {
 #[route(POST)]
 pub(crate) async fn update_file(cx: &Cx, Form(details): Form<FileDetails>) -> Result<()> {
     require_permission(cx, Permission::FilesManage).await?;
-    let id = *file_id(cx)?;
+    let id = file_id(cx);
     let changes = FileChanges {
         original_name: details.original_name.trim(),
         mime_type: details.mime_type.trim(),

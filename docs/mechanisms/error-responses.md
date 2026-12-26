@@ -13,7 +13,7 @@ Every refusal is an RFC 9457 problem document (`application/problem+json`, built
 | `args`                    | the ICU arguments for that key; in a validation error, keyed by field |
 | `errors`                  | in a validation error, the message keys of each invalid field         |
 
-The client translates: it loads the catalog from `GET /api/translations/{language}` and formats `code` with `args` as
+The client translates: it loads the catalog from `GET /translations/{language}` and formats `code` with `args` as
 an ICU MessageFormat message, in its reader's language. A new error is therefore a new key in its module's
 `messages/en.json` and `pl.json`, never a sentence in the code. Each module maps its domain errors to keys
 in `infrastructure/http/error.rs`.

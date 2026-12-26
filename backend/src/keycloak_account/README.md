@@ -19,12 +19,12 @@ What the account page and the language menu do with it is described in
 
 ## Routes
 
-`bootstrap` nests them under `/api/users`, beside the routes of `identity`, behind the auth guard:
+`bootstrap` nests them under `/users`, beside the routes of `identity`, behind the auth guard:
 
-| Route                             | What it does                                                                 |
-|-----------------------------------|------------------------------------------------------------------------------|
-| `GET /api/users/me/second-factor` | whether the caller set up a second factor, and the id Keycloak removes it by |
-| `PUT /api/users/me/language`      | stores the caller's language on their account, for Keycloak's pages          |
+| Route                         | What it does                                                                 |
+|-------------------------------|------------------------------------------------------------------------------|
+| `GET /users/me/second-factor` | whether the caller set up a second factor, and the id Keycloak removes it by |
+| `PUT /users/me/language`      | stores the caller's language on their account, for Keycloak's pages          |
 
 A language Keycloak does not store leaves the account as it was and is only logged, as Keycloak's pages then open in
 the language the account already has. An unreachable Keycloak answers `503` with `keycloak_account.errors.unavailable`.

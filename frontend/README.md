@@ -13,14 +13,14 @@ back-end; its URL is its module's path, so `app/files/file_id` serves `/files/{f
 |----------------------------------|---------------------------------------------------------------------------------------------------------|
 | `src/app`                        | the layout, the home page, the security headers and every feature below                                 |
 | `src/app/navigation`             | the top bar with the modules, the account, theme and language menus, and the side bar with the sections |
-| `src/app/files`                  | the files: list, upload (`upload.js`), details, download, changes; `api.rs` calls `/api/files`          |
+| `src/app/files`                  | the files: list, upload (`upload.js`), details, download, changes; `api.rs` calls `/files`              |
 | `src/app/account`                | the reader's account, what their roles grant, password and second factor                                |
-| `src/app/admin/users`            | the accounts and their roles; `api.rs` calls `/api/users` and `/api/admin/users`                        |
-| `src/app/admin/roles`            | the roles and what each grants; `api.rs` calls `/api/admin/roles` and `/api/admin/permissions`          |
-| `src/app/admin/translations`     | the message catalog; `api.rs` calls `/api/admin/translations`                                           |
+| `src/app/admin/users`            | the accounts and their roles; `api.rs` calls `/users` and `/admin/users`                                |
+| `src/app/admin/roles`            | the roles and what each grants; `api.rs` calls `/admin/roles` and `/admin/permissions`                  |
+| `src/app/admin/translations`     | the message catalog; `api.rs` calls `/admin/translations`                                               |
 | `src/app/legal`                  | the terms of use and the privacy policy, written in the catalog                                         |
-| `src/auth`                       | who is signed in and what their roles grant; `api.rs` calls `/api/users/me` and `/api/auth/logout`      |
-| `src/i18n`                       | the reader's language and the catalog; `api.rs` calls `/api/translations/{language}`                    |
+| `src/auth`                       | who is signed in and what their roles grant; `api.rs` calls `/users/me` and `/auth/logout`              |
+| `src/i18n`                       | the reader's language and the catalog; `api.rs` calls `/translations/{language}`                        |
 | `src/theme.rs`                   | the reader's color theme, from the cookie shared with Keycloak's pages, else the `theme` cookie         |
 | `src/keycloak`                   | Keycloak's pages: the sign-in in the reader's theme and language, account actions, the second factor    |
 | `src/keycloak_cookies.rs`        | the theme and language shared with Keycloak's pages, which the theme and the language read              |
@@ -81,15 +81,16 @@ terms page links to the two legal pages.
 ## The back-end behind it
 
 The browser talks only to this application. `/api/*` and `/uploads/*` are passed on to the back-end as the browser sent
-them, without the hop-by-hop headers and refusing any `.` or `..` segment, and redirects come back unfollowed. So the
-session cookie is set on this address, Keycloak returns to `/api/auth/callback` here, and every call is same-origin.
-A file is uploaded by `src/app/files/upload.js`, which asks `/api/files/upload-ticket` for a signed link, sends the
-bytes there with a progress bar, and confirms the upload, sending the session's CSRF token from the `XSRF-TOKEN` cookie
-in `X-XSRF-TOKEN` with both calls to the API; `/files/{id}/download` asks for a fresh download link at each
-click and redirects to it ([File storage](../backend/src/files/docs/mechanisms/file-storage.md)). A link to a bucket
-leaves this address; a link to the local disk is under `/uploads`, and what it returns is always sent as a download
-that cannot run as a page (`Content-Disposition: attachment`, `nosniff`, a sandboxing `Content-Security-Policy`), so
-a script in it never acts with the reader's session.
+them, without the prefix `/api`, which the back-end does not have, and the hop-by-hop headers, and refusing any `.` or
+`..` segment, and redirects come back unfollowed. So the session cookie is set on this address, Keycloak returns to
+`/api/auth/callback` here, and every call is same-origin. A file is uploaded by `src/app/files/upload.js`, which asks
+`/api/files/upload-tickets` for a signed link, sends the bytes there with a progress bar, and confirms the upload,
+sending the session's CSRF token from the `XSRF-TOKEN` cookie in `X-XSRF-TOKEN` with both calls to the API;
+`/files/{id}/download` asks for a fresh download link at each click and redirects to it ([File
+storage](../backend/src/files/docs/mechanisms/file-storage.md)). A link to a bucket leaves this address; a link to the
+local disk is under `/uploads`, and what it returns is always sent as a download that cannot run as a page
+(`Content-Disposition: attachment`, `nosniff`, a sandboxing `Content-Security-Policy`), so a script in it never acts
+with the reader's session.
 
 When a page calls the back-end itself, it sends only the session cookie and the `XSRF-TOKEN` cookie, adds the token in
 `X-XSRF-TOKEN` to a change, and passes every `Set-Cookie` of the answer on to the browser, such as the cookie's renewed

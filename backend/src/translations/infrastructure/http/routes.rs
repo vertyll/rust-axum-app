@@ -39,7 +39,7 @@ pub fn translations_admin_router<R: TranslationRepository>(translations: Arc<Tra
     Router::new()
         .route("/", get(list))
         .route("/export", get(export))
-        .route("/import", post(import))
+        .route("/imports", post(import))
         .route("/{key}/{language}", put(customize).delete(reset))
         .with_state(translations)
 }
@@ -88,7 +88,7 @@ async fn list<R: TranslationRepository>(
     Permitted(_caller, _): Permitted<TranslationsView>,
     QueryParams(query): QueryParams<ListQuery>,
 ) -> Result<Json<PageResponse<TranslationResponse>>, ApiError> {
-    let page = PageQuery::new(query.page, query.size);
+    let page = PageQuery::new(query.offset, query.limit);
     page.validate()?;
     let matching = translations
         .list(query.q.as_deref().unwrap_or_default(), query.status.map(Into::into))
@@ -97,14 +97,14 @@ async fn list<R: TranslationRepository>(
 }
 
 /// `?q=` keeps the messages whose key or text, in either language, holds it;
-/// `?status=` those with a language that is `missing`, `customized` or
-/// `outdated`.
+/// `?status=` those with a language that is `MISSING`, `CUSTOMIZED` or
+/// `OUTDATED`.
 #[derive(Debug, Deserialize)]
 struct ListQuery {
     q: Option<String>,
     status: Option<StatusFilter>,
-    page: Option<u32>,
-    size: Option<u32>,
+    offset: Option<u32>,
+    limit: Option<u32>,
 }
 
 async fn export<R: TranslationRepository>(

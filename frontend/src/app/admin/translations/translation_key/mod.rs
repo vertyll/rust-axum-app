@@ -42,8 +42,8 @@ pub(crate) async fn translation(cx: &Cx) -> Result<impl View> {
         &key,
         "",
         PageRequest {
-            page: 0,
-            size: MAX_PAGE_SIZE,
+            offset: 0,
+            limit: MAX_PAGE_SIZE,
         },
     )
     .await

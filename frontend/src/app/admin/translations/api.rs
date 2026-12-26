@@ -103,14 +103,14 @@ pub fn rejections(problem: &Problem) -> Vec<Rejection> {
 }
 
 /// The messages that hold `filter`; `status`, when not empty, leaves those
-/// with a language that is `missing`, `customized` or `outdated`.
+/// with a language that is `MISSING`, `CUSTOMIZED` or `OUTDATED`.
 pub async fn list(
     cx: &Cx,
     filter: &str,
     status: &str,
     request: PageRequest,
 ) -> Result<Page<Translation>, BackendError> {
-    let query = backend::request(cx, Method::GET, "/api/admin/translations")
+    let query = backend::request(cx, Method::GET, "/admin/translations")
         .query(&request)
         .query(&[("q", filter)])
         .query(&(!status.is_empty()).then_some([("status", status)]));
@@ -128,12 +128,12 @@ pub async fn reset(cx: &Cx, key: &str, lang: Lang) -> Result<Translation, Backen
 
 /// One language of a message, worded and given back its default on its own.
 fn path(key: &str, lang: Lang) -> String {
-    format!("/api/admin/translations/{}/{}", segment(key), lang.code())
+    format!("/admin/translations/{}/{}", segment(key), lang.code())
 }
 
 pub async fn import(cx: &Cx, sheet: impl Into<Body>) -> Result<ImportResult, BackendError> {
     let form = Form::new().part("file", Part::stream(sheet));
-    let request = backend::request(cx, Method::POST, "/api/admin/translations/import").multipart(form);
+    let request = backend::request(cx, Method::POST, "/admin/translations/imports").multipart(form);
     backend::json(cx, request).await
 }
 

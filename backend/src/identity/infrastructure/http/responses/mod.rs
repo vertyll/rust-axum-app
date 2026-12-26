@@ -6,7 +6,7 @@ use crate::identity::domain::{Grants, RegisteredPermission, Role, RoleName, User
 
 #[derive(Debug, Serialize)]
 pub struct UserResponse {
-    pub id: i64,
+    pub id: String,
     pub keycloak_id: String,
     pub email: String,
     pub first_name: String,
@@ -19,7 +19,7 @@ pub struct UserResponse {
 impl From<User> for UserResponse {
     fn from(user: User) -> Self {
         Self {
-            id: user.id.0,
+            id: user.id.to_string(),
             keycloak_id: user.keycloak_id.to_string(),
             email: user.email.to_string(),
             first_name: user.first_name,

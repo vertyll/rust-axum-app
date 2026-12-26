@@ -130,10 +130,12 @@ impl From<JsonRejection> for Problem {
     }
 }
 
+/// A path whose identifier is none leads to nothing, as one of an entry that
+/// does not exist.
 impl From<PathRejection> for Problem {
     fn from(rejection: PathRejection) -> Self {
         tracing::debug!("rejected path: {rejection}");
-        Self::new(StatusCode::BAD_REQUEST, BAD_REQUEST)
+        Self::new(StatusCode::NOT_FOUND, NOT_FOUND)
     }
 }
 

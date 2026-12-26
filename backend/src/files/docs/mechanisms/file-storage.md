@@ -11,11 +11,11 @@ sequenceDiagram
     participant B as Browser
     participant A as Back-end
     participant S as Storage
-    B->>A: POST /api/files/upload-ticket {original_name, mime_type, size}
+    B->>A: POST /files/upload-tickets {original_name, mime_type, size}
     A->>A: pending row, new object key
     A-->>B: the file and a signed PUT link, for 15 minutes
     B->>S: PUT the bytes to the link
-    B->>A: POST /api/files/{id}/confirm
+    B->>A: PUT /files/{id}/confirmation
     A->>S: the object's size
     A-->>B: the file, now uploaded
 ```
@@ -34,7 +34,7 @@ Only `uploaded` files are listed, read or downloaded.
 
 ## Download
 
-`GET /api/files/{id}/download-link` signs a `GET` for the object, valid for five minutes, which answers with the file's
+`GET /files/{id}/download-link` signs a `GET` for the object, valid for five minutes, which answers with the file's
 type and `Content-Disposition: attachment` with its original name. The front-end's `/files/{id}/download` asks for a
 link at each click and redirects to it, so a page left open never holds an expired link.
 
@@ -55,9 +55,9 @@ signature is the permission, as it is for the bucket.
 
 ## Soft delete and delete
 
-- **Soft delete** marks the row deleted, recording who did it and when, and keeps the bytes; listing and reading no
-  longer return it.
-- **Delete** removes the object from its storage, then the row.
+- **Soft delete**, `PUT /files/{id}/soft-deletion`, marks the row deleted, recording who did it and when, and keeps the
+  bytes; listing and reading no longer return it.
+- **Delete**, `DELETE /files/{id}`, removes the object from its storage, then the row.
 
 Listing, reading and asking for a download link need `FILES_VIEW`; a ticket, a confirmation, changing metadata and
 both kinds of deletion need `FILES_MANAGE` ([Authorization](../../../../../docs/authorization.md)).

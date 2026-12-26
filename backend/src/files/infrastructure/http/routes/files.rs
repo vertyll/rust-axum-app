@@ -1,7 +1,8 @@
 use std::sync::Arc;
 
 use axum::extract::State;
-use axum::routing::{get, post};
+use axum::http::StatusCode;
+use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use validator::Validate;
 
@@ -24,11 +25,11 @@ where
 {
     Router::new()
         .route("/", get(list_files))
-        .route("/upload-ticket", post(upload_ticket))
-        .route("/{id}", get(get_file).put(update_file).delete(delete_file))
-        .route("/{id}/confirm", post(confirm_upload))
+        .route("/upload-tickets", post(upload_ticket))
+        .route("/{id}", get(get_file).patch(update_file).delete(delete_file))
+        .route("/{id}/confirmation", put(confirm_upload))
         .route("/{id}/download-link", get(download_link))
-        .route("/{id}/soft-delete", post(soft_delete_file))
+        .route("/{id}/soft-deletion", put(soft_delete_file))
         .with_state(files)
 }
 
@@ -112,24 +113,24 @@ async fn delete_file<R, S>(
     State(files): Files<R, S>,
     Permitted(_caller, _): Permitted<FilesManage>,
     PathParam(id): PathParam<i64>,
-) -> Result<(), ApiError>
+) -> Result<StatusCode, ApiError>
 where
     R: FileRepository,
     S: FileStorage,
 {
     files.delete(FileId(id)).await?;
-    Ok(())
+    Ok(StatusCode::NO_CONTENT)
 }
 
 async fn soft_delete_file<R, S>(
     State(files): Files<R, S>,
     Permitted(caller, _): Permitted<FilesManage>,
     PathParam(id): PathParam<i64>,
-) -> Result<(), ApiError>
+) -> Result<StatusCode, ApiError>
 where
     R: FileRepository,
     S: FileStorage,
 {
     files.soft_delete(FileId(id), caller.user_id.0).await?;
-    Ok(())
+    Ok(StatusCode::NO_CONTENT)
 }

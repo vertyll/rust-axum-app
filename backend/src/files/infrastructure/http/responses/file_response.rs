@@ -7,7 +7,7 @@ use crate::files::domain::{StorageKind, StoredFile};
 /// exchanges the id for a link at the moment it needs one.
 #[derive(Debug, Serialize)]
 pub struct FileResponse {
-    pub id: i64,
+    pub id: String,
     pub original_name: String,
     pub mime_type: String,
     pub encoding: String,
@@ -20,7 +20,7 @@ pub struct FileResponse {
 impl From<StoredFile> for FileResponse {
     fn from(file: StoredFile) -> Self {
         Self {
-            id: file.id.0,
+            id: file.id.to_string(),
             original_name: file.original_name,
             mime_type: file.mime_type,
             encoding: file.encoding,

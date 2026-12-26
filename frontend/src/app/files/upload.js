@@ -23,13 +23,13 @@ async function upload(form) {
   progress.hidden = false;
   progress.value = 0;
   try {
-    const ticket = await api(`${form.dataset.api}/upload-ticket`, {
+    const ticket = await api("POST", `${form.dataset.api}/upload-tickets`, {
       original_name: file.name,
       mime_type: file.type || "application/octet-stream",
       size: file.size,
     });
     await send(ticket.upload, file, progress);
-    await api(`${form.dataset.api}/${ticket.file.id}/confirm`);
+    await api("PUT", `${form.dataset.api}/${ticket.file.id}/confirmation`);
     window.location.assign(`${form.dataset.files}/${ticket.file.id}`);
   } catch (error) {
     errorField.textContent = message(form, error);
@@ -39,13 +39,13 @@ async function upload(form) {
   }
 }
 
-async function api(url, body) {
+async function api(method, url, body) {
   const headers = { "X-XSRF-TOKEN": csrfToken() };
   if (body) {
     headers["Content-Type"] = "application/json";
   }
   const response = await fetch(url, {
-    method: "POST",
+    method,
     headers,
     body: body ? JSON.stringify(body) : undefined,
   });

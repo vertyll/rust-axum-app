@@ -41,11 +41,7 @@ pub struct RoleChanges<'a> {
 }
 
 pub async fn roles(cx: &Cx, request: PageRequest) -> Result<Page<Role>, BackendError> {
-    backend::json(
-        cx,
-        backend::request(cx, Method::GET, "/api/admin/roles").query(&request),
-    )
-    .await
+    backend::json(cx, backend::request(cx, Method::GET, "/admin/roles").query(&request)).await
 }
 
 pub async fn role(cx: &Cx, name: &str) -> Result<Role, BackendError> {
@@ -53,13 +49,12 @@ pub async fn role(cx: &Cx, name: &str) -> Result<Role, BackendError> {
 }
 
 pub async fn permissions(cx: &Cx) -> Result<Vec<Module>, BackendError> {
-    let modules: Listing<Module> =
-        backend::json(cx, backend::request(cx, Method::GET, "/api/admin/permissions")).await?;
+    let modules: Listing<Module> = backend::json(cx, backend::request(cx, Method::GET, "/admin/permissions")).await?;
     Ok(modules.items)
 }
 
 pub async fn create_role(cx: &Cx, role: &NewRole<'_>) -> Result<Role, BackendError> {
-    backend::json(cx, backend::request(cx, Method::POST, "/api/admin/roles").json(role)).await
+    backend::json(cx, backend::request(cx, Method::POST, "/admin/roles").json(role)).await
 }
 
 pub async fn update_role(cx: &Cx, name: &str, changes: &RoleChanges<'_>) -> Result<Role, BackendError> {
@@ -72,5 +67,5 @@ pub async fn delete_role(cx: &Cx, name: &str) -> Result<(), BackendError> {
 }
 
 fn role_path(name: &str) -> String {
-    format!("/api/admin/roles/{}", segment(name))
+    format!("/admin/roles/{}", segment(name))
 }

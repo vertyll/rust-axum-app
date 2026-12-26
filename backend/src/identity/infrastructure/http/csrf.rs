@@ -187,7 +187,7 @@ mod tests {
                     authenticate::<TestPorts>,
                 ));
             Router::new()
-                .nest("/api/auth", auth_router(identity, settings))
+                .nest("/auth", auth_router(identity, settings))
                 .merge(protected)
                 .layer(SessionManagerLayer::new(MemoryStore::default()).with_name(SESSION))
         }
@@ -217,7 +217,7 @@ mod tests {
         async fn sign_in(app: &Router) -> Browser {
             let authorize = app
                 .clone()
-                .oneshot(Request::get("/api/auth/authorize").body(Body::empty()).unwrap())
+                .oneshot(Request::get("/auth/authorize").body(Body::empty()).unwrap())
                 .await
                 .unwrap();
             let before = set_cookie(&authorize, SESSION).unwrap();
@@ -233,7 +233,7 @@ mod tests {
             let callback = app
                 .clone()
                 .oneshot(
-                    Request::get(format!("/api/auth/callback?code=code&state={state}"))
+                    Request::get(format!("/auth/callback?code=code&state={state}"))
                         .header(header::COOKIE, format!("{SESSION}={}", before.value()))
                         .body(Body::empty())
                         .unwrap(),
@@ -431,7 +431,7 @@ mod tests {
             let browser = sign_in(&app).await;
             let response = send(
                 &app,
-                Request::post("/api/auth/logout")
+                Request::post("/auth/logout")
                     .header(header::COOKIE, browser.cookies())
                     .header(HEADER_NAME, &browser.token)
                     .header("sec-fetch-site", "cross-site"),
@@ -448,7 +448,7 @@ mod tests {
         async fn a_sign_out_needs_the_token_and_removes_its_cookie() {
             let app = app().await;
             let browser = sign_in(&app).await;
-            let logout = || Request::post("/api/auth/logout").header(header::COOKIE, browser.cookies());
+            let logout = || Request::post("/auth/logout").header(header::COOKIE, browser.cookies());
 
             let refused = send(&app, logout()).await;
             assert_eq!(refused.status(), StatusCode::FORBIDDEN);

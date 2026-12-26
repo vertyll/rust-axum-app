@@ -19,7 +19,7 @@ pub async fn keep_account_language(cx: &Cx, code: &str) -> topcoat::Result<()> {
     if fetch_current_user(cx).await?.is_none() {
         return Ok(());
     }
-    let request = backend::request(cx, Method::PUT, "/api/users/me/language").json(&AccountLanguage { language: code });
+    let request = backend::request(cx, Method::PUT, "/users/me/language").json(&AccountLanguage { language: code });
     if let Err(err) = backend::send(cx, request).await {
         tracing::warn!("could not store the account's language: {err:?}");
     }
@@ -58,5 +58,5 @@ impl SecondFactor {
 
 /// The signed-in reader's second factor.
 pub async fn second_factor(cx: &Cx) -> Result<SecondFactor, BackendError> {
-    backend::json(cx, backend::request(cx, Method::GET, "/api/users/me/second-factor")).await
+    backend::json(cx, backend::request(cx, Method::GET, "/users/me/second-factor")).await
 }

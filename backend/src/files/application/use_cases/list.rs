@@ -34,7 +34,7 @@ mod tests {
             uploaded(&service, name).await;
         }
 
-        let second = service.list(PageRequest::new(1, 2).unwrap()).await.unwrap();
+        let second = service.list(PageRequest::new(2, 2).unwrap()).await.unwrap();
 
         assert_eq!(
             second
@@ -44,6 +44,6 @@ mod tests {
                 .collect::<Vec<_>>(),
             ["a.txt"]
         );
-        assert_eq!((second.total, second.total_pages()), (3, 2));
+        assert_eq!((second.total, second.offset), (3, 2));
     }
 }
