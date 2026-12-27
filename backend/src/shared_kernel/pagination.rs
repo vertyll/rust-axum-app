@@ -1,101 +1,273 @@
+//! A list read a page at a time, by a cursor: a page starts next to an entry
+//! rather than after a number of them, so nothing repeats and nothing is left
+//! out while others change the list.
+
+use std::cmp::Ordering;
+
+use serde::{Deserialize, Serialize};
+
 pub const MAX_PAGE_SIZE: u32 = 100;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("a page holds 1 to {MAX_PAGE_SIZE} items")]
 pub struct InvalidPageSize;
 
-/// Which part of a list to read: how many items to skip, and how many to give,
+/// Where a page of a list starts. `K` is what the list is sorted by, which
+/// belongs to one item only.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Cursor<K> {
+    First,
+    After(K),
+    Before(K),
+    Last,
+}
+
+impl<K> Cursor<K> {
+    /// Whether the page ends at the place rather than starts there, so that
+    /// the items are looked for against the order of the list.
+    #[must_use]
+    pub fn is_backward(&self) -> bool {
+        matches!(self, Self::Before(_) | Self::Last)
+    }
+}
+
+/// Which part of a list to read: from where, and how many items to give,
 /// 1 to [`MAX_PAGE_SIZE`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct PageRequest {
-    offset: u32,
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PageRequest<K> {
+    from: Cursor<K>,
     limit: u32,
 }
 
-impl PageRequest {
-    pub fn new(offset: u32, limit: u32) -> Result<Self, InvalidPageSize> {
+impl<K: Clone> PageRequest<K> {
+    pub fn new(from: Cursor<K>, limit: u32) -> Result<Self, InvalidPageSize> {
         if (1..=MAX_PAGE_SIZE).contains(&limit) {
-            Ok(Self { offset, limit })
+            Ok(Self { from, limit })
         } else {
             Err(InvalidPageSize)
         }
     }
 
-    #[must_use]
-    pub fn offset(self) -> usize {
-        self.offset as usize
-    }
-
-    #[must_use]
-    pub fn limit(self) -> usize {
-        self.limit as usize
+    /// Reads the page of a list that holds `total` items.
+    ///
+    /// `fetch` gives the items nearest to a place, so many at the most, in
+    /// the order of the list; `key_of` is what the list is sorted by.
+    pub async fn read<T, E, F, Fut>(self, total: u64, key_of: impl Fn(&T) -> K, fetch: F) -> Result<PageResult<T, K>, E>
+    where
+        F: Fn(Cursor<K>, usize) -> Fut,
+        Fut: Future<Output = Result<Vec<T>, E>>,
+    {
+        let items = fetch(self.from.clone(), self.fetched(total)).await?;
+        if self.is_filled_from_the_start(&items) {
+            let first = self.first();
+            let items = fetch(Cursor::First, first.fetched(total)).await?;
+            return Ok(first.page(items, total, key_of));
+        }
+        Ok(self.page(items, total, key_of))
     }
 
     /// The page of a collection already in memory, for one bounded by the
-    /// code rather than by its data, such as the message catalog.
+    /// code rather than by its data, such as the message catalog. The
+    /// collection is put in the order `compare` gives the keys.
     #[must_use]
-    pub fn slice<T>(self, items: Vec<T>) -> PageResult<T> {
+    pub fn slice<T>(
+        self,
+        mut items: Vec<T>,
+        key_of: impl Fn(&T) -> K,
+        compare: impl Fn(&K, &K) -> Ordering,
+    ) -> PageResult<T, K> {
+        items.sort_by(|one, other| compare(&key_of(one), &key_of(other)));
         let total = items.len() as u64;
-        let items = items.into_iter().skip(self.offset()).take(self.limit()).collect();
-        PageResult::new(items, self, total)
+        let reach = |from: &Cursor<K>, limit: usize| match from {
+            Cursor::First => 0..limit.min(items.len()),
+            Cursor::Last => items.len().saturating_sub(limit)..items.len(),
+            Cursor::After(key) => {
+                let start = items.partition_point(|item| compare(&key_of(item), key).is_le());
+                start..(start + limit).min(items.len())
+            }
+            Cursor::Before(key) => {
+                let end = items.partition_point(|item| compare(&key_of(item), key).is_lt());
+                end.saturating_sub(limit)..end
+            }
+        };
+        let range = reach(&self.from, self.fetched(total));
+        let (request, range) = if self.is_filled_from_the_start(&items[range.clone()]) {
+            let first = self.first();
+            let range = reach(&Cursor::First, first.fetched(total));
+            (first, range)
+        } else {
+            (self, range)
+        };
+        let taken = items.drain(range).collect();
+        request.page(taken, total, key_of)
     }
-}
 
-/// One page of a collection, and how many items the whole holds.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PageResult<T> {
-    pub items: Vec<T>,
-    pub offset: u32,
-    pub limit: u32,
-    pub total: u64,
-}
+    /// How many items the page shows. The last one holds as many as remain
+    /// after the pages before it, so that the number of pages is right.
+    fn shown(&self, total: u64) -> usize {
+        let remainder = u32::try_from(total % u64::from(self.limit)).expect("a remainder is below the limit");
+        match self.from {
+            Cursor::Last if remainder > 0 => remainder as usize,
+            _ => self.limit as usize,
+        }
+    }
 
-impl<T> PageResult<T> {
-    #[must_use]
-    pub fn new(items: Vec<T>, request: PageRequest, total: u64) -> Self {
+    /// One more than the page shows, which says whether the list goes on.
+    fn fetched(&self, total: u64) -> usize {
+        self.shown(total) + 1
+    }
+
+    /// Whether fewer items than fit are left before the place, so that the
+    /// page is filled from the start of the list.
+    fn is_filled_from_the_start<T>(&self, fetched: &[T]) -> bool {
+        matches!(self.from, Cursor::Before(_)) && fetched.len() < self.limit as usize
+    }
+
+    fn first(&self) -> Self {
         Self {
-            items,
-            offset: request.offset,
-            limit: request.limit,
-            total,
+            from: Cursor::First,
+            limit: self.limit,
         }
     }
 
-    #[must_use]
-    pub fn map<U>(self, f: impl FnMut(T) -> U) -> PageResult<U> {
+    fn page<T>(self, mut items: Vec<T>, total: u64, key_of: impl Fn(&T) -> K) -> PageResult<T, K> {
+        let shown = self.shown(total);
+        let more = items.len() > shown;
+        if more && self.from.is_backward() {
+            items.remove(0);
+        } else {
+            items.truncate(shown);
+        }
+        let before = items.first().map(|item| Cursor::Before(key_of(item)));
+        let after = items.last().map(|item| Cursor::After(key_of(item)));
+        let (prev, next) = match self.from {
+            Cursor::First => (None, after.filter(|_| more)),
+            // All the items after that place may be gone by now; the page before is then the last there is.
+            Cursor::After(_) => (Some(before.unwrap_or(Cursor::Last)), after.filter(|_| more)),
+            Cursor::Before(_) => (before.filter(|_| more), after),
+            Cursor::Last => (before.filter(|_| more), None),
+        };
         PageResult {
-            items: self.items.into_iter().map(f).collect(),
-            offset: self.offset,
-            limit: self.limit,
-            total: self.total,
+            items,
+            total,
+            from: self.from,
+            prev,
+            next,
         }
     }
+}
+
+/// One page of a list, how many items the whole holds, and where the pages
+/// around it start: none before the first page and none after the last.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PageResult<T, K> {
+    pub items: Vec<T>,
+    pub total: u64,
+    pub from: Cursor<K>,
+    pub prev: Option<Cursor<K>>,
+    pub next: Option<Cursor<K>>,
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{InvalidPageSize, PageRequest};
+    use super::{Cursor, InvalidPageSize, PageRequest, PageResult};
+
+    fn page(items: &[i32], from: Cursor<i32>) -> PageResult<i32, i32> {
+        PageRequest::new(from, 3)
+            .unwrap()
+            .slice(items.to_vec(), |item| *item, Ord::cmp)
+    }
 
     #[test]
     fn a_page_holds_one_to_a_hundred_items() {
-        assert_eq!(PageRequest::new(0, 0), Err(InvalidPageSize));
-        assert_eq!(PageRequest::new(0, 101), Err(InvalidPageSize));
-        assert!(PageRequest::new(3, 100).is_ok());
+        assert_eq!(PageRequest::new(Cursor::<i32>::First, 0), Err(InvalidPageSize));
+        assert_eq!(PageRequest::new(Cursor::<i32>::First, 101), Err(InvalidPageSize));
+        assert!(PageRequest::new(Cursor::<i32>::First, 100).is_ok());
     }
 
     #[test]
-    fn slices_the_requested_page_and_counts_the_whole() {
-        let page = PageRequest::new(20, 10).unwrap().slice((1..=23).collect::<Vec<_>>());
+    fn the_pages_lead_to_the_end_and_back() {
+        let list = [1, 2, 3, 4, 5, 6, 7];
+        let first = page(&list, Cursor::First);
+        let second = page(&list, first.next.clone().unwrap());
+        let third = page(&list, second.next.clone().unwrap());
 
-        assert_eq!(page.items, [21, 22, 23]);
-        assert_eq!((page.offset, page.limit, page.total), (20, 10, 23));
+        assert_eq!((first.items.as_slice(), first.total), ([1, 2, 3].as_slice(), 7));
+        assert_eq!(first.prev, None);
+        assert_eq!(second.items, [4, 5, 6]);
+        assert_eq!((third.items.as_slice(), &third.next), ([7].as_slice(), &None));
+        assert_eq!(page(&list, third.prev.unwrap()).items, [4, 5, 6]);
+        let back = page(&list, second.prev.unwrap());
+        assert_eq!((back.items.as_slice(), back.prev), ([1, 2, 3].as_slice(), None));
     }
 
     #[test]
-    fn a_page_past_the_end_is_empty_but_still_counts_the_whole() {
-        let page = PageRequest::new(90, 10).unwrap().slice((1..=23).collect::<Vec<_>>());
+    fn the_last_page_holds_what_remains() {
+        let last = page(&[1, 2, 3, 4, 5, 6, 7], Cursor::Last);
 
-        assert_eq!(page.items, Vec::<i32>::new());
-        assert_eq!(page.total, 23);
+        assert_eq!((last.items.as_slice(), &last.next), ([7].as_slice(), &None));
+        assert_eq!(last.prev, Some(Cursor::Before(7)));
+        assert_eq!(page(&[1, 2, 3, 4, 5, 6], Cursor::Last).items, [4, 5, 6]);
+    }
+
+    #[test]
+    fn a_page_before_with_too_few_items_is_filled_from_the_start() {
+        let filled = page(&[2, 3, 4, 5], Cursor::Before(4));
+
+        assert_eq!((filled.items.as_slice(), filled.prev), ([2, 3, 4].as_slice(), None));
+    }
+
+    #[test]
+    fn a_page_whose_items_are_gone_leads_back_to_the_last() {
+        let empty = page(&[1, 2, 3], Cursor::After(6));
+
+        assert_eq!(empty.items, Vec::<i32>::new());
+        assert_eq!((empty.prev, empty.next), (Some(Cursor::Last), None));
+    }
+
+    #[test]
+    fn an_empty_list_has_one_page() {
+        for end in [Cursor::First, Cursor::Last] {
+            let only = page(&[], end);
+            assert_eq!((only.items.len(), only.prev, only.next), (0, None, None));
+        }
+    }
+
+    #[tokio::test]
+    async fn a_page_is_read_as_a_collection_in_memory_is_cut() {
+        let list = [1, 2, 3, 4, 5, 6, 7];
+        for from in [
+            Cursor::First,
+            Cursor::After(3),
+            Cursor::Before(3),
+            Cursor::Before(6),
+            Cursor::Last,
+        ] {
+            let read = PageRequest::new(from.clone(), 3)
+                .unwrap()
+                .read(
+                    7,
+                    |item| *item,
+                    async |from, limit| {
+                        let mut found: Vec<i32> = list
+                            .into_iter()
+                            .filter(|item| match from {
+                                Cursor::After(key) => *item > key,
+                                Cursor::Before(key) => *item < key,
+                                Cursor::First | Cursor::Last => true,
+                            })
+                            .collect();
+                        let skipped = if from.is_backward() {
+                            found.len().saturating_sub(limit)
+                        } else {
+                            0
+                        };
+                        Ok::<_, InvalidPageSize>(found.drain(skipped..).take(limit).collect())
+                    },
+                )
+                .await
+                .unwrap();
+            assert_eq!(read, page(&list, from));
+        }
     }
 }

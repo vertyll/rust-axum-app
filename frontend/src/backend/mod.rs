@@ -16,9 +16,9 @@ pub mod proxy;
 use std::time::Duration;
 
 use reqwest::header::{COOKIE, SET_COOKIE};
-use reqwest::{Method, RequestBuilder, Response, StatusCode, redirect};
-use serde::de::DeserializeOwned;
-use serde::{Deserialize, Serialize};
+use reqwest::{Method, RequestBuilder, Response, StatusCode, Url, redirect};
+use serde::de::{DeserializeOwned, Error as _};
+use serde::{Deserialize, Deserializer, Serialize};
 use topcoat::context::{Cx, context};
 use topcoat::cookie::{Cookie, Cookies, cookies};
 use topcoat::router::error::{forbidden, internal_server_error, not_found, unauthorized};
@@ -62,24 +62,37 @@ impl BackendError {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+/// Which page of a list to ask for: the one a cursor from a link leads to, or
+/// the first.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct PageRequest {
-    pub offset: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cursor: Option<String>,
     pub limit: u32,
 }
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct Page<T> {
     pub items: Vec<T>,
-    pub pagination: Pagination,
+    /// How many items the whole list has.
+    pub total: u64,
+    /// None on the first page.
+    #[serde(default, deserialize_with = "cursor_of_link")]
+    pub prev: Option<String>,
+    /// None on the last page.
+    #[serde(default, deserialize_with = "cursor_of_link")]
+    pub next: Option<String>,
+    #[serde(deserialize_with = "cursor_of_link")]
+    pub last: Option<String>,
 }
 
-/// Where a page stands in the whole collection.
-#[derive(Debug, Clone, Copy, Deserialize)]
-pub struct Pagination {
-    pub total: u64,
-    pub offset: u32,
-    pub limit: u32,
+/// The cursor in a link to a page. The link names the address browsers reach
+/// the back-end at, and this server calls it at another.
+fn cursor_of_link<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<String>, D::Error> {
+    let link = String::deserialize(deserializer)?;
+    let link = Url::parse(&link).map_err(D::Error::custom)?;
+    let cursor = link.query_pairs().find(|(name, _)| name == "cursor");
+    Ok(cursor.map(|(_, value)| value.into_owned()))
 }
 
 /// A collection the back end sends whole.

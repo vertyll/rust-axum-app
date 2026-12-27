@@ -44,8 +44,9 @@ A table (`data_table`) shows every column and scrolls sideways on a narrow scree
 the right edge (`row_actions`). Every list (files, users, roles, translations) is a shard paged by
 `pagination`: the first, previous, next and last page, 5 to 100 items per page, the page and the total. Turning a
 page, choosing a size or typing in the translations filter re-renders only the list, which asks the back-end for that
-page ([Architecture: Collections are paged](../docs/architecture.md#collections-are-paged)); both numbers come from
-the browser, so a size not offered falls back to the default, and a page past the end shows the last one.
+page ([Architecture: Collections are paged](../docs/architecture.md#collections-are-paged)).
+The page is asked for by the cursor in the link to it. The size comes from the browser, so one not offered falls back to
+the default, and a page whose entries are all gone shows the one before.
 
 The pages are built from the components in `src/components`: those `topcoat ui` installed, and the application's own,
 such as `icon` (a Heroicon by name), `dropdown`, `pagination`, `data_table`, `row_actions`,

@@ -124,15 +124,16 @@ The image runs with `APP_ENVIRONMENT=production`. Outside `local` the applicatio
 unset, instead of falling back to a local default, and makes the session cookie `Secure` with the `__Host-` prefix, so
 it is served over HTTPS:
 
-| Variable                                           | Purpose                                   |
-|----------------------------------------------------|-------------------------------------------|
-| `DB_HOST`, `DB_USERNAME`, `DB_PASSWORD`, `DB_NAME` | PostgreSQL                                |
-| `REDIS_URL`                                        | Redis                                     |
-| `KEYCLOAK_REALM_URL`, `KEYCLOAK_CLIENT_SECRET`     | the realm and the confidential client     |
-| `AUTH_CALLBACK_URL`, `AUTH_POST_LOGIN_URL`         | where Keycloak returns and where it lands |
-| `FILES_SIGNING_KEY`                                | signs the local disk's links              |
-| `S3_ENDPOINT`, `S3_BUCKET`                         | the bucket, with `FILES_STORAGE=s3`       |
-| `S3_ACCESS_KEY`, `S3_SECRET_KEY`                   | its credentials, with `FILES_STORAGE=s3`  |
+| Variable                                           | Purpose                                                            |
+|----------------------------------------------------|--------------------------------------------------------------------|
+| `DB_HOST`, `DB_USERNAME`, `DB_PASSWORD`, `DB_NAME` | PostgreSQL                                                         |
+| `REDIS_URL`                                        | Redis                                                              |
+| `KEYCLOAK_REALM_URL`, `KEYCLOAK_CLIENT_SECRET`     | the realm and the confidential client                              |
+| `AUTH_CALLBACK_URL`, `AUTH_POST_LOGIN_URL`         | where Keycloak returns and where it lands                          |
+| `FILES_SIGNING_KEY`                                | signs the local disk's links                                       |
+| `CURSOR_KEY`, `API_PUBLIC_URL`                     | the key of the cursors in paged lists, and where their links begin |
+| `S3_ENDPOINT`, `S3_BUCKET`                         | the bucket, with `FILES_STORAGE=s3`                                |
+| `S3_ACCESS_KEY`, `S3_SECRET_KEY`                   | its credentials, with `FILES_STORAGE=s3`                           |
 
 Uploads go to the bucket (`FILES_STORAGE=s3`, the default) or to `FILES_UPLOAD_DIR` (`FILES_STORAGE=local`), which
 must then be a persistent volume. `S3_PUBLIC_ENDPOINT` is the bucket's address as the browser reaches it, when it

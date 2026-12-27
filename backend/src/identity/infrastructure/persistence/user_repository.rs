@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use super::records::{RoleRecord, UserRecord, UserRoleRecord};
 use crate::identity::domain::{IdentityError, KeycloakId, NewUser, RoleName, User, UserId, UserRepository};
-use crate::shared_kernel::pagination::{PageRequest, PageResult};
+use crate::shared_kernel::pagination::{Cursor, PageRequest, PageResult};
 
 #[derive(Clone)]
 pub struct ToastyUserRepository {
@@ -67,6 +67,32 @@ impl ToastyUserRepository {
             None => Ok(None),
         }
     }
+
+    /// The users nearest to a place in the order of their identifiers.
+    async fn users_from(&self, from: Cursor<i64>, limit: usize) -> Result<Vec<User>, IdentityError> {
+        let mut db = self.db.clone();
+        let id = || UserRecord::fields().id();
+        let order = if from.is_backward() { id().desc() } else { id().asc() };
+        let found = match from {
+            Cursor::First | Cursor::Last => UserRecord::all(),
+            Cursor::After(key) => UserRecord::filter(id().gt(key)),
+            Cursor::Before(key) => UserRecord::filter(id().lt(key)),
+        };
+
+        let mut records = found
+            .order_by(order)
+            .limit(limit)
+            .exec(&mut db)
+            .await
+            .map_err(persistence)?;
+        records.sort_by_key(|record| record.id);
+        let ids: Vec<i64> = records.iter().map(|record| record.id).collect();
+        let links = UserRoleRecord::filter(UserRoleRecord::fields().user_id().in_list(ids))
+            .exec(&mut db)
+            .await
+            .map_err(persistence)?;
+        Self::with_roles(&mut db, records, &links).await
+    }
 }
 
 impl UserRepository for ToastyUserRepository {
@@ -118,28 +144,17 @@ impl UserRepository for ToastyUserRepository {
         Self::with_roles(&mut db, records, &links).await
     }
 
-    async fn page(&self, request: PageRequest) -> Result<PageResult<User>, IdentityError> {
+    async fn page(&self, request: PageRequest<i64>) -> Result<PageResult<User, i64>, IdentityError> {
         let mut db = self.db.clone();
 
         let total = UserRecord::all().count().exec(&mut db).await.map_err(persistence)?;
-        let records = UserRecord::all()
-            .order_by(UserRecord::fields().id().asc())
-            .limit(request.limit())
-            .offset(request.offset())
-            .exec(&mut db)
+        request
+            .read(
+                total,
+                |user: &User| user.id.0,
+                |from, limit| self.users_from(from, limit),
+            )
             .await
-            .map_err(persistence)?;
-        let ids: Vec<i64> = records.iter().map(|record| record.id).collect();
-        let links = UserRoleRecord::filter(UserRoleRecord::fields().user_id().in_list(ids))
-            .exec(&mut db)
-            .await
-            .map_err(persistence)?;
-
-        Ok(PageResult::new(
-            Self::with_roles(&mut db, records, &links).await?,
-            request,
-            total,
-        ))
     }
 
     async fn update(&self, user: &User) -> Result<(), IdentityError> {

@@ -24,6 +24,7 @@ pub(crate) async fn users(cx: &Cx) -> Result<impl View> {
     require_permission(cx, Permission::UsersView).await?;
     let texts = texts(cx).await?;
     let page = signal(cx, || 1_usize);
+    let cursor = signal(cx, String::new);
     let page_size = signal(cx, || DEFAULT_PAGE_SIZE);
 
     Ok(view! {
@@ -31,18 +32,23 @@ pub(crate) async fn users(cx: &Cx) -> Result<impl View> {
             title: texts.t("admin.users.title"),
             description: Some(texts.t("admin.users.description"))
         )
-        user_list(page: page, page_size: page_size)
+        user_list(page: page, cursor: cursor, page_size: page_size)
     })
 }
 
 /// One page of the accounts; an endpoint of its own, so it checks the
 /// reader's permission itself.
 #[shard]
-pub(crate) async fn user_list(cx: &Cx, page: Signal<usize>, page_size: Signal<usize>) -> Result<impl View> {
+pub(crate) async fn user_list(
+    cx: &Cx,
+    page: Signal<usize>,
+    cursor: Signal<String>,
+    page_size: Signal<usize>,
+) -> Result<impl View> {
     require_permission(cx, Permission::UsersView).await?;
     let texts = texts(cx).await?;
-    let request = page_request(page.get(), page_size.get());
-    let paged = load_page(request, |request| api::users(cx, request))
+    let request = page_request(&cursor.get(), page_size.get());
+    let paged = load_page(request.clone(), |request| api::users(cx, request))
         .await
         .map_err(BackendError::into_page_error)?;
 
@@ -96,6 +102,11 @@ pub(crate) async fn user_list(cx: &Cx, page: Signal<usize>, page_size: Signal<us
                 }
             )
         )
-        pagination(page: &page, page_size: &page_size, shown: PageInfo::from(&paged))
+        pagination(
+            page: &page,
+            cursor: &cursor,
+            page_size: &page_size,
+            shown: PageInfo::new(&paged, page.get(), &request)
+        )
     })
 }

@@ -30,6 +30,7 @@ pub(crate) async fn files(cx: &Cx) -> Result<impl View> {
     let current = require_permission(cx, Permission::FilesView).await?;
     let texts = texts(cx).await?;
     let page = signal(cx, || 1_usize);
+    let cursor = signal(cx, String::new);
     let page_size = signal(cx, || DEFAULT_PAGE_SIZE);
 
     Ok(view! {
@@ -41,7 +42,7 @@ pub(crate) async fn files(cx: &Cx) -> Result<impl View> {
         if current.may(Permission::FilesManage) {
             upload_form()
         }
-        file_list(page: page, page_size: page_size)
+        file_list(page: page, cursor: cursor, page_size: page_size)
     })
 }
 
@@ -106,15 +107,20 @@ async fn upload_form(cx: &Cx) -> Result<impl View> {
 /// One page of the files; an endpoint of its own, so it checks the reader's
 /// permission itself.
 #[shard]
-pub(crate) async fn file_list(cx: &Cx, page: Signal<usize>, page_size: Signal<usize>) -> Result<impl View> {
+pub(crate) async fn file_list(
+    cx: &Cx,
+    page: Signal<usize>,
+    cursor: Signal<String>,
+    page_size: Signal<usize>,
+) -> Result<impl View> {
     require_permission(cx, Permission::FilesView).await?;
     let texts = texts(cx).await?;
-    let request = page_request(page.get(), page_size.get());
-    let paged = load_page(request, |request| api::list(cx, request))
+    let request = page_request(&cursor.get(), page_size.get());
+    let paged = load_page(request.clone(), |request| api::list(cx, request))
         .await
         .map_err(BackendError::into_page_error)?;
     Ok(view! {
-        if paged.pagination.total == 0 {
+        if paged.total == 0 {
             <p
                 class="rounded-lg border border-dashed border-border px-4 py-12 text-center text-sm text-muted-foreground"
             >
@@ -124,8 +130,9 @@ pub(crate) async fn file_list(cx: &Cx, page: Signal<usize>, page_size: Signal<us
             files_table(texts: texts, rows: paged.items.clone())
             pagination(
                 page: &page,
+                cursor: &cursor,
                 page_size: &page_size,
-                shown: PageInfo::from(&paged)
+                shown: PageInfo::new(&paged, page.get(), &request)
             )
         }
     })

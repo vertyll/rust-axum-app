@@ -7,6 +7,7 @@ pub mod config;
 use std::sync::Arc;
 use std::time::Duration as StdDuration;
 
+use axum::Extension;
 use axum::Json;
 use axum::Router;
 use axum::http::Request;
@@ -42,6 +43,7 @@ use crate::identity::infrastructure::session_store::RedisSessionStore;
 use crate::keycloak_account::application::KeycloakAccountService;
 use crate::keycloak_account::infrastructure::http as keycloak_account_http;
 use crate::keycloak_account::infrastructure::keycloak::HttpAccountApi;
+use crate::shared_http::pagination::Paging;
 use crate::shared_http::{problem, timeout};
 use crate::shared_kernel::messages::Messages;
 use crate::translations::application::TranslationsService;
@@ -249,6 +251,10 @@ pub fn router(services: &Services, config: &AppConfig, redis: RedisPool) -> Rout
         .nest("/admin/translations", translations_admin_routes)
         .nest("/admin", roles_routes)
         .route("/health", get(health))
+        .layer(Extension(Paging::new(
+            config.paging.cursor_key,
+            &config.paging.public_url,
+        )))
         .layer(from_fn_with_state(REQUEST_TIMEOUT, timeout::within));
 
     Router::new()

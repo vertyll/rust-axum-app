@@ -3,7 +3,6 @@ use std::sync::Arc;
 use axum::extract::State;
 use axum::routing::get;
 use axum::{Json, Router};
-use validator::Validate;
 
 use super::Identity;
 use crate::identity::application::permissions::UsersView;
@@ -13,8 +12,8 @@ use crate::identity::domain::UserId;
 use crate::identity::infrastructure::http::error::ApiError;
 use crate::identity::infrastructure::http::extract::{Auth, Permitted};
 use crate::identity::infrastructure::http::responses::{GrantsResponse, UserResponse};
-use crate::shared_http::pagination::{PageQuery, PageResponse};
-use crate::shared_http::problem::{PathParam, QueryParams};
+use crate::shared_http::pagination::{PageResponse, PagedList};
+use crate::shared_http::problem::PathParam;
 
 pub fn users_router<P: IdentityPorts>(identity: Arc<IdentityService<P>>) -> Router {
     Router::new()
@@ -39,10 +38,9 @@ async fn my_permissions(Auth(caller): Auth) -> Json<GrantsResponse> {
 async fn list_users<P: IdentityPorts>(
     State(identity): Identity<P>,
     Permitted(_caller, _): Permitted<UsersView>,
-    QueryParams(query): QueryParams<PageQuery>,
+    list: PagedList<i64>,
 ) -> Result<Json<PageResponse<UserResponse>>, ApiError> {
-    query.validate()?;
-    Ok(Json(identity.list_users(query.request()).await?.into()))
+    Ok(Json(list.answer(identity.list_users(list.page()).await?)))
 }
 
 async fn get_user<P: IdentityPorts>(

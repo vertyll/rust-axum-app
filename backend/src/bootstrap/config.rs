@@ -11,6 +11,7 @@ use anyhow::{Context, Result, bail};
 use secrecy::{ExposeSecret, SecretString};
 
 use crate::files::domain::StorageKind;
+use crate::shared_http::pagination::CursorKey;
 
 /// The name of the session cookie where it is `Secure`: the `__Host-` prefix
 /// makes the browser keep it to this host, over TLS, on every path.
@@ -19,6 +20,8 @@ const SECURE_SESSION_COOKIE: &str = "__Host-RUST_AXUM_APP_SESSION";
 /// The name of the session cookie on a local machine without TLS, where the
 /// `__Host-` prefix, which requires `Secure`, cannot be used.
 const LOCAL_SESSION_COOKIE: &str = "RUST_AXUM_APP_SESSION";
+
+const LOCAL_CURSOR_KEY: CursorKey = CursorKey::new(*b"rust-axum-app-local-cursor-key32");
 
 const INACTIVITY_TIMEOUT_SECONDS: RangeInclusive<i64> = 60..=604_800;
 
@@ -29,6 +32,7 @@ pub struct AppConfig {
     pub keycloak: KeycloakConfig,
     pub sessions: SessionsConfig,
     pub files: FilesConfig,
+    pub paging: PagingConfig,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -134,6 +138,14 @@ pub struct FilesConfig {
 }
 
 #[derive(Debug, Clone)]
+pub struct PagingConfig {
+    /// Seals the cursors in the links between the pages of a list.
+    pub cursor_key: CursorKey,
+    /// Where clients reach the API, which the links begin with.
+    pub public_url: String,
+}
+
+#[derive(Debug, Clone)]
 pub struct S3Config {
     pub endpoint: String,
     pub public_endpoint: String,
@@ -185,6 +197,10 @@ impl AppConfig {
                     36_000,
                     INACTIVITY_TIMEOUT_SECONDS,
                 )?,
+            },
+            paging: PagingConfig {
+                cursor_key: vars.parse("CURSOR_KEY", LOCAL_CURSOR_KEY)?,
+                public_url: vars.or("API_PUBLIC_URL", "http://localhost:3000/api"),
             },
             files: FilesConfig {
                 storage: vars.parse("FILES_STORAGE", StorageKind::S3)?,
@@ -248,6 +264,8 @@ impl AppConfig {
             "AUTH_POST_LOGIN_URL",
             "REDIS_URL",
             "FILES_SIGNING_KEY",
+            "CURSOR_KEY",
+            "API_PUBLIC_URL",
         ];
         let object_store = ["S3_ENDPOINT", "S3_BUCKET", "S3_ACCESS_KEY", "S3_SECRET_KEY"];
         let uses_object_store = self.files.storage == StorageKind::S3;
@@ -333,6 +351,8 @@ mod tests {
             ("AUTH_POST_LOGIN_URL", "https://app.example.com/"),
             ("REDIS_URL", "redis://:redis-secret@redis.internal:6379"),
             ("FILES_SIGNING_KEY", "signing-secret"),
+            ("CURSOR_KEY", "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="),
+            ("API_PUBLIC_URL", "https://app.example.com/api"),
             ("S3_ENDPOINT", "https://s3.example.com"),
             ("S3_BUCKET", "files"),
             ("S3_ACCESS_KEY", "access"),

@@ -42,7 +42,7 @@ pub(crate) async fn translation(cx: &Cx) -> Result<impl View> {
         &key,
         "",
         PageRequest {
-            offset: 0,
+            cursor: None,
             limit: MAX_PAGE_SIZE,
         },
     )

@@ -33,6 +33,7 @@ pub(crate) async fn roles(cx: &Cx) -> Result<impl View> {
     let current = require_permission(cx, Permission::RolesView).await?;
     let texts = texts(cx).await?;
     let page = signal(cx, || 1_usize);
+    let cursor = signal(cx, String::new);
     let page_size = signal(cx, || DEFAULT_PAGE_SIZE);
 
     Ok(view! {
@@ -41,7 +42,7 @@ pub(crate) async fn roles(cx: &Cx) -> Result<impl View> {
             description: Some(texts.t("admin.roles.description"))
         )
         problem_alert()
-        role_list(page: page, page_size: page_size)
+        role_list(page: page, cursor: cursor, page_size: page_size)
         if current.may(Permission::RolesManage) {
             new_role(texts: texts)
         }
@@ -51,11 +52,16 @@ pub(crate) async fn roles(cx: &Cx) -> Result<impl View> {
 /// One page of the roles; an endpoint of its own, so it checks the reader's
 /// permission itself.
 #[shard]
-pub(crate) async fn role_list(cx: &Cx, page: Signal<usize>, page_size: Signal<usize>) -> Result<impl View> {
+pub(crate) async fn role_list(
+    cx: &Cx,
+    page: Signal<usize>,
+    cursor: Signal<String>,
+    page_size: Signal<usize>,
+) -> Result<impl View> {
     require_permission(cx, Permission::RolesView).await?;
     let texts = texts(cx).await?;
-    let request = page_request(page.get(), page_size.get());
-    let paged = load_page(request, |request| api::roles(cx, request))
+    let request = page_request(&cursor.get(), page_size.get());
+    let paged = load_page(request.clone(), |request| api::roles(cx, request))
         .await
         .map_err(BackendError::into_page_error)?;
     Ok(view! {
@@ -118,7 +124,12 @@ pub(crate) async fn role_list(cx: &Cx, page: Signal<usize>, page_size: Signal<us
                 }
             )
         )
-        pagination(page: &page, page_size: &page_size, shown: PageInfo::from(&paged))
+        pagination(
+            page: &page,
+            cursor: &cursor,
+            page_size: &page_size,
+            shown: PageInfo::new(&paged, page.get(), &request)
+        )
     })
 }
 

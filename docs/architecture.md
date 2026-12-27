@@ -97,18 +97,28 @@ roles grant the permission `P`. Each module declares the permissions it checks: 
 
 ## Collections are paged
 
-`GET /files`, `/users`, `/admin/roles` and `/admin/translations` take `offset`, how many entries to skip, and `limit`,
-how many to give, 1 to 100 and 20 by default; a limit out of range is a validation problem. They answer one page with
-its totals:
+`GET /files`, `/users`, `/admin/roles` and `/admin/translations` take `limit`, how many entries to give, 1 to 100 and 20
+by default; a limit out of range is a validation problem. They answer one page, how many entries the whole list has, and
+the whole addresses of the pages one can go to:
 
 ```json
 {
   "items": [{ "id": "7", "original_name": "report.pdf" }],
-  "pagination": { "total": 57, "offset": 0, "limit": 20 }
+  "total": 57,
+  "self": "https://app.example/api/files?limit=20",
+  "first": "https://app.example/api/files?limit=20",
+  "next": "https://app.example/api/files?limit=20&cursor=GkS5…",
+  "last": "https://app.example/api/files?limit=20&cursor=9aTf…"
 }
 ```
 
-Files and accounts, which grow with use, are paged by the database, with `LIMIT`, `OFFSET` and a count; the newest files
+`prev` is left out on the first page and `next` on the last. The addresses begin with `API_PUBLIC_URL` and keep the
+filters. A page starts from the cursor in them, which names an entry, rather than from a number of entries to skip, so
+nothing repeats and nothing is left out while others change the list. The cursor is encrypted with `CURSOR_KEY` and
+bound to the path and the filters: with others it is a `400`. `PagedList` in `shared_http` reads it and writes the
+links, and `PageRequest::read` in `shared_kernel` reads the page.
+
+Files and accounts, which grow with use, are paged by the database, by their identifiers, with a count; the newest files
 come first, accounts in the order they were mirrored. Roles and messages, bounded by the code and the configuration, are
 paged in memory, and `/admin/translations` also takes `q`, which keeps the messages whose key or text, in either
 language, holds it, and `status`, `MISSING`, `OUTDATED` or `CUSTOMIZED`, which keeps those that are so in one of the

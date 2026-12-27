@@ -35,7 +35,7 @@ pub(crate) async fn user(cx: &Cx) -> Result<impl View> {
         roles_api::roles(
             cx,
             PageRequest {
-                offset: 0,
+                cursor: None,
                 limit: MAX_PAGE_SIZE,
             },
         )

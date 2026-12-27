@@ -105,15 +105,17 @@ Pages from `main`. Doc comments with a broken link fail the build.
 `APP_ENVIRONMENT=production` takes its settings from the environment and refuses to start while one of these is unset,
 rather than fall back to a local value:
 
-| Variable                                           | Purpose                                               |
-|----------------------------------------------------|-------------------------------------------------------|
-| `DB_HOST`, `DB_USERNAME`, `DB_PASSWORD`, `DB_NAME` | PostgreSQL                                            |
-| `REDIS_URL`                                        | the sessions and the shared token refreshes           |
-| `KEYCLOAK_REALM_URL`, `KEYCLOAK_CLIENT_SECRET`     | the realm and the confidential client                 |
-| `AUTH_CALLBACK_URL`, `AUTH_POST_LOGIN_URL`         | the front-end's public address, where sign-in returns |
-| `FILES_SIGNING_KEY`                                | signs the local disk's links                          |
-| `S3_ENDPOINT`, `S3_BUCKET`                         | the bucket, with `FILES_STORAGE=s3`                   |
-| `S3_ACCESS_KEY`, `S3_SECRET_KEY`                   | its credentials, with `FILES_STORAGE=s3`              |
+| Variable                                           | Purpose                                                               |
+|----------------------------------------------------|-----------------------------------------------------------------------|
+| `DB_HOST`, `DB_USERNAME`, `DB_PASSWORD`, `DB_NAME` | PostgreSQL                                                            |
+| `REDIS_URL`                                        | the sessions and the shared token refreshes                           |
+| `KEYCLOAK_REALM_URL`, `KEYCLOAK_CLIENT_SECRET`     | the realm and the confidential client                                 |
+| `AUTH_CALLBACK_URL`, `AUTH_POST_LOGIN_URL`         | the front-end's public address, where sign-in returns                 |
+| `FILES_SIGNING_KEY`                                | signs the local disk's links                                          |
+| `CURSOR_KEY`                                       | seals the cursors of paged lists: `openssl rand -base64 32`           |
+| `API_PUBLIC_URL`                                   | where clients reach the API, which the links between pages begin with |
+| `S3_ENDPOINT`, `S3_BUCKET`                         | the bucket, with `FILES_STORAGE=s3`                                   |
+| `S3_ACCESS_KEY`, `S3_SECRET_KEY`                   | its credentials, with `FILES_STORAGE=s3`                              |
 
 Outside `local` the session cookie is `__Host-RUST_AXUM_APP_SESSION` and `Secure`, so the application must be served
 over TLS; locally it is `RUST_AXUM_APP_SESSION` without `Secure`. `SESSION_INACTIVITY_TIMEOUT` (60 seconds to a week)

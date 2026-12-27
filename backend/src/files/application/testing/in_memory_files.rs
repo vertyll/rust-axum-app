@@ -61,16 +61,15 @@ impl FileRepository for InMemoryFiles {
             .cloned())
     }
 
-    async fn page_uploaded(&self, request: PageRequest) -> Result<PageResult<StoredFile>, FilesError> {
+    async fn page_uploaded(&self, request: PageRequest<i64>) -> Result<PageResult<StoredFile, i64>, FilesError> {
         let state = self.state.lock().unwrap();
-        let mut uploaded: Vec<StoredFile> = state
+        let uploaded: Vec<StoredFile> = state
             .files
             .iter()
             .filter(|file| !file.is_deleted() && file.status == FileStatus::Uploaded)
             .cloned()
             .collect();
-        uploaded.sort_by_key(|file| std::cmp::Reverse(file.id.0));
-        Ok(request.slice(uploaded))
+        Ok(request.slice(uploaded, |file| file.id.0, |one, other| other.cmp(one)))
     }
 
     async fn pending_before(&self, before: Timestamp) -> Result<Vec<StoredFile>, FilesError> {

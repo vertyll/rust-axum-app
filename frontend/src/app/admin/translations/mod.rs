@@ -43,6 +43,8 @@ pub(crate) async fn translations(cx: &Cx) -> Result<impl View> {
     let query = signal(cx, String::new);
     let status = signal(cx, String::new);
     let page = signal(cx, || 1_usize);
+    let cursor = signal(cx, String::new);
+    let start = String::new();
     let page_size = signal(cx, || DEFAULT_PAGE_SIZE);
 
     Ok(view! {
@@ -93,6 +95,7 @@ pub(crate) async fn translations(cx: &Cx) -> Result<impl View> {
                         @input=$(|e: Event| {
                             query.set(e.target.value);
                             page.set(1);
+                            cursor.set(start);
                         })
                     }
                 )
@@ -108,6 +111,7 @@ pub(crate) async fn translations(cx: &Cx) -> Result<impl View> {
                     @change=$(|e: Event| {
                         status.set(e.target.value);
                         page.set(1);
+                        cursor.set(start);
                     })
                 },
                 <option value="">(texts.t("admin.translations.status.any"))</option>
@@ -124,6 +128,7 @@ pub(crate) async fn translations(cx: &Cx) -> Result<impl View> {
             query: $(query.get()),
             status: $(status.get()),
             page: page,
+            cursor: cursor,
             page_size: page_size
         )
     })
@@ -235,18 +240,19 @@ pub(crate) async fn message_list(
     query: String,
     status: String,
     page: Signal<usize>,
+    cursor: Signal<String>,
     page_size: Signal<usize>,
 ) -> Result<impl View> {
     let current = require_permission(cx, Permission::TranslationsView).await?;
     let texts = texts(cx).await?;
     let may_edit = current.may(Permission::TranslationsEdit);
-    let request = page_request(page.get(), page_size.get());
-    let paged = load_page(request, |request| catalog::list(cx, &query, &status, request))
+    let request = page_request(&cursor.get(), page_size.get());
+    let paged = load_page(request.clone(), |request| catalog::list(cx, &query, &status, request))
         .await
         .map_err(BackendError::into_page_error)?;
 
     Ok(view! {
-        if paged.pagination.total == 0 {
+        if paged.total == 0 {
             <p
                 class="rounded-lg border border-dashed border-border px-4 py-12 text-center text-sm text-muted-foreground"
             >
@@ -259,7 +265,12 @@ pub(crate) async fn message_list(
                 message_card(message: message, may_edit: may_edit)
             }
         </ul>
-        pagination(page: &page, page_size: &page_size, shown: PageInfo::from(&paged))
+        pagination(
+            page: &page,
+            cursor: &cursor,
+            page_size: &page_size,
+            shown: PageInfo::new(&paged, page.get(), &request)
+        )
     })
 }
 

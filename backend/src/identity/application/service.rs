@@ -73,7 +73,7 @@ impl<P: IdentityPorts> IdentityService<P> {
         self.users.find_by_id(id).await?.ok_or(IdentityError::UserNotFound)
     }
 
-    pub async fn list_users(&self, request: PageRequest) -> Result<PageResult<User>, IdentityError> {
+    pub async fn list_users(&self, request: PageRequest<i64>) -> Result<PageResult<User, i64>, IdentityError> {
         self.users.page(request).await
     }
 

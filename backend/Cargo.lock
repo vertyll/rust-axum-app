@@ -4595,6 +4595,7 @@ dependencies = [
 name = "rust-axum-app-backend"
 version = "0.2.0"
 dependencies = [
+ "aes-gcm",
  "anyhow",
  "async-trait",
  "aws-sdk-s3",

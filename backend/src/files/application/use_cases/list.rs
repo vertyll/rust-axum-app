@@ -4,14 +4,14 @@ use crate::files::domain::{FileRepository, FilesError, StoredFile};
 use crate::shared_kernel::pagination::{PageRequest, PageResult};
 
 impl<R: FileRepository, S: FileStorage> FilesService<R, S> {
-    pub async fn list(&self, request: PageRequest) -> Result<PageResult<StoredFile>, FilesError> {
+    pub async fn list(&self, request: PageRequest<i64>) -> Result<PageResult<StoredFile, i64>, FilesError> {
         self.repository.page_uploaded(request).await
     }
 }
 #[cfg(test)]
 mod tests {
     use crate::files::application::testing::{files_harness, request, uploaded};
-    use crate::shared_kernel::pagination::PageRequest;
+    use crate::shared_kernel::pagination::{Cursor, PageRequest};
 
     #[tokio::test]
     async fn lists_neither_soft_deleted_files_nor_pending_uploads() {
@@ -21,7 +21,10 @@ mod tests {
         service.soft_delete(gone.id, 7).await.unwrap();
         service.request_upload(request("pending.txt", 5)).await.unwrap();
 
-        let listed = service.list(PageRequest::new(0, 20).unwrap()).await.unwrap();
+        let listed = service
+            .list(PageRequest::new(Cursor::First, 20).unwrap())
+            .await
+            .unwrap();
 
         assert_eq!(listed.total, 1);
         assert_eq!(listed.items[0].id, kept.id);
@@ -34,7 +37,9 @@ mod tests {
             uploaded(&service, name).await;
         }
 
-        let second = service.list(PageRequest::new(2, 2).unwrap()).await.unwrap();
+        let first = service.list(PageRequest::new(Cursor::First, 2).unwrap()).await.unwrap();
+        let next = first.next.unwrap();
+        let second = service.list(PageRequest::new(next, 2).unwrap()).await.unwrap();
 
         assert_eq!(
             second
@@ -44,6 +49,6 @@ mod tests {
                 .collect::<Vec<_>>(),
             ["a.txt"]
         );
-        assert_eq!((second.total, second.offset), (3, 2));
+        assert_eq!((second.total, second.next), (3, None));
     }
 }

@@ -1,8 +1,10 @@
+use std::cmp::Reverse;
+
 use jiff::Timestamp;
 
 use super::records::FileRecord;
 use crate::files::domain::{FileId, FileRepository, FileStatus, FilesError, NewStoredFile, StoredFile};
-use crate::shared_kernel::pagination::{PageRequest, PageResult};
+use crate::shared_kernel::pagination::{Cursor, PageRequest, PageResult};
 
 #[derive(Clone)]
 pub struct ToastyFileRepository {
@@ -14,6 +16,36 @@ impl ToastyFileRepository {
     pub fn new(db: toasty::Db) -> Self {
         Self { db }
     }
+
+    /// The uploaded files nearest to a place, from the newest; a later file
+    /// has a higher identifier.
+    async fn uploaded_from(&self, from: Cursor<i64>, limit: usize) -> Result<Vec<StoredFile>, FilesError> {
+        let mut db = self.db.clone();
+        let id = || FileRecord::fields().id();
+        let order = if from.is_backward() { id().asc() } else { id().desc() };
+        let found = match from {
+            Cursor::First | Cursor::Last => FileRecord::filter(uploaded()),
+            Cursor::After(key) => FileRecord::filter(uploaded().and(id().lt(key))),
+            Cursor::Before(key) => FileRecord::filter(uploaded().and(id().gt(key))),
+        };
+
+        let mut records = found
+            .order_by(order)
+            .limit(limit)
+            .exec(&mut db)
+            .await
+            .map_err(persistence)?;
+        records.sort_by_key(|record| Reverse(record.id));
+        records.iter().map(FileRecord::to_domain).collect()
+    }
+}
+
+/// Uploaded and not deleted.
+fn uploaded() -> toasty::stmt::Expr<bool> {
+    FileRecord::fields()
+        .deleted_at()
+        .is_none()
+        .and(FileRecord::fields().status().eq(FileStatus::Uploaded.as_str()))
 }
 
 impl FileRepository for ToastyFileRepository {
@@ -49,28 +81,21 @@ impl FileRepository for ToastyFileRepository {
         record.map(|record| record.to_domain()).transpose()
     }
 
-    async fn page_uploaded(&self, request: PageRequest) -> Result<PageResult<StoredFile>, FilesError> {
+    async fn page_uploaded(&self, request: PageRequest<i64>) -> Result<PageResult<StoredFile, i64>, FilesError> {
         let mut db = self.db.clone();
-        let uploaded = || {
-            FileRecord::filter(
-                FileRecord::fields()
-                    .deleted_at()
-                    .is_none()
-                    .and(FileRecord::fields().status().eq(FileStatus::Uploaded.as_str())),
-            )
-        };
 
-        let total = uploaded().count().exec(&mut db).await.map_err(persistence)?;
-        let records = uploaded()
-            .order_by(FileRecord::fields().id().desc())
-            .limit(request.limit())
-            .offset(request.offset())
+        let total = FileRecord::filter(uploaded())
+            .count()
             .exec(&mut db)
             .await
             .map_err(persistence)?;
-
-        let items = records.iter().map(FileRecord::to_domain).collect::<Result<_, _>>()?;
-        Ok(PageResult::new(items, request, total))
+        request
+            .read(
+                total,
+                |file: &StoredFile| file.id.0,
+                |from, limit| self.uploaded_from(from, limit),
+            )
+            .await
     }
 
     async fn pending_before(&self, before: Timestamp) -> Result<Vec<StoredFile>, FilesError> {

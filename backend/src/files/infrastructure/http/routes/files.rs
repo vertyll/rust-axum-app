@@ -15,8 +15,8 @@ use crate::files::infrastructure::http::error::ApiError;
 use crate::files::infrastructure::http::requests::{UpdateFileRequest, UploadTicketRequest};
 use crate::files::infrastructure::http::responses::{FileResponse, LinkResponse, UploadTicketResponse};
 use crate::identity::guards::Permitted;
-use crate::shared_http::pagination::{PageQuery, PageResponse};
-use crate::shared_http::problem::{JsonBody, PathParam, QueryParams};
+use crate::shared_http::pagination::{PageResponse, PagedList};
+use crate::shared_http::problem::{JsonBody, PathParam};
 
 pub fn files_router<R, S>(files: Arc<FilesService<R, S>>) -> Router
 where
@@ -36,14 +36,13 @@ where
 async fn list_files<R, S>(
     State(files): Files<R, S>,
     Permitted(_caller, _): Permitted<FilesView>,
-    QueryParams(query): QueryParams<PageQuery>,
+    list: PagedList<i64>,
 ) -> Result<Json<PageResponse<FileResponse>>, ApiError>
 where
     R: FileRepository,
     S: FileStorage,
 {
-    query.validate()?;
-    Ok(Json(files.list(query.request()).await?.into()))
+    Ok(Json(list.answer(files.list(list.page()).await?)))
 }
 
 async fn get_file<R, S>(

@@ -16,7 +16,7 @@ use super::error::ApiError;
 use super::requests::{StatusFilter, TranslationRequest};
 use super::responses::{CatalogueResponse, ImportResponse, TranslationResponse};
 use crate::identity::guards::Permitted;
-use crate::shared_http::pagination::{PageQuery, PageResponse};
+use crate::shared_http::pagination::{PageResponse, PagedList};
 use crate::shared_http::problem::{JsonBody, PathParam, QueryParams};
 use crate::translations::application::TranslationsService;
 use crate::translations::application::permissions::{TranslationsEdit, TranslationsView};
@@ -87,13 +87,16 @@ async fn list<R: TranslationRepository>(
     State(translations): Translations<R>,
     Permitted(_caller, _): Permitted<TranslationsView>,
     QueryParams(query): QueryParams<ListQuery>,
+    list: PagedList<String>,
 ) -> Result<Json<PageResponse<TranslationResponse>>, ApiError> {
-    let page = PageQuery::new(query.offset, query.limit);
-    page.validate()?;
     let matching = translations
         .list(query.q.as_deref().unwrap_or_default(), query.status.map(Into::into))
         .await?;
-    Ok(Json(page.request().slice(matching).into()))
+    Ok(Json(list.answer(list.page().slice(
+        matching,
+        |message| message.key.clone(),
+        Ord::cmp,
+    ))))
 }
 
 /// `?q=` keeps the messages whose key or text, in either language, holds it;
@@ -103,8 +106,6 @@ async fn list<R: TranslationRepository>(
 struct ListQuery {
     q: Option<String>,
     status: Option<StatusFilter>,
-    offset: Option<u32>,
-    limit: Option<u32>,
 }
 
 async fn export<R: TranslationRepository>(

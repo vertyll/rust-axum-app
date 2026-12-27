@@ -17,8 +17,8 @@ pub trait FileRepository: Clone + Send + Sync + 'static {
     /// The uploaded files, newest first.
     fn page_uploaded(
         &self,
-        request: PageRequest,
-    ) -> impl Future<Output = Result<PageResult<StoredFile>, FilesError>> + Send;
+        request: PageRequest<i64>,
+    ) -> impl Future<Output = Result<PageResult<StoredFile, i64>, FilesError>> + Send;
 
     /// The uploads still pending that were allowed before `before`.
     fn pending_before(&self, before: Timestamp) -> impl Future<Output = Result<Vec<StoredFile>, FilesError>> + Send;

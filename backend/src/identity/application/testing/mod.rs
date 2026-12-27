@@ -82,8 +82,8 @@ impl UserRepository for InMemoryUsers {
         Ok(self.users.lock().unwrap().clone())
     }
 
-    async fn page(&self, request: PageRequest) -> Result<PageResult<User>, IdentityError> {
-        Ok(request.slice(self.users.lock().unwrap().clone()))
+    async fn page(&self, request: PageRequest<i64>) -> Result<PageResult<User, i64>, IdentityError> {
+        Ok(request.slice(self.users.lock().unwrap().clone(), |user| user.id.0, Ord::cmp))
     }
 
     async fn update(&self, user: &User) -> Result<(), IdentityError> {

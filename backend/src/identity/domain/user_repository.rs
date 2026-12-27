@@ -16,7 +16,10 @@ pub trait UserRepository: Clone + Send + Sync + 'static {
     fn list(&self) -> impl Future<Output = Result<Vec<User>, IdentityError>> + Send;
 
     /// The accounts in the order they were first mirrored.
-    fn page(&self, request: PageRequest) -> impl Future<Output = Result<PageResult<User>, IdentityError>> + Send;
+    fn page(
+        &self,
+        request: PageRequest<i64>,
+    ) -> impl Future<Output = Result<PageResult<User, i64>, IdentityError>> + Send;
 
     /// Writes the aggregate back atomically, role links included.
     fn update(&self, user: &User) -> impl Future<Output = Result<(), IdentityError>> + Send;
