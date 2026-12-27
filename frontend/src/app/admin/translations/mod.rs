@@ -20,7 +20,7 @@ use crate::components::field::{field_description, field_label};
 use crate::components::icon::{Icon, IconSize, icon};
 use crate::components::input::input;
 use crate::components::page_header::page_header;
-use crate::components::pagination::{DEFAULT_PAGE_SIZE, PageInfo, load_page, page_request, pagination};
+use crate::components::pagination::{DEFAULT_PAGE_SIZE, PageInfo, list_total, load_page, page_request, pagination};
 use crate::components::row_actions::{icon_link, icon_note};
 use crate::components::select::select;
 use crate::components::table::{table_body, table_cell, table_head, table_header, table_row};
@@ -252,6 +252,7 @@ pub(crate) async fn message_list(
         .map_err(BackendError::into_page_error)?;
 
     Ok(view! {
+        list_total(total: paged.total)
         if paged.total == 0 {
             <p
                 class="rounded-lg border border-dashed border-border px-4 py-12 text-center text-sm text-muted-foreground"

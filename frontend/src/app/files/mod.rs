@@ -19,7 +19,7 @@ use crate::components::field::{field_description, field_label};
 use crate::components::icon::{Icon, IconSize, icon};
 use crate::components::input::input;
 use crate::components::page_header::page_header;
-use crate::components::pagination::{DEFAULT_PAGE_SIZE, PageInfo, load_page, page_request, pagination};
+use crate::components::pagination::{DEFAULT_PAGE_SIZE, PageInfo, list_total, load_page, page_request, pagination};
 use crate::components::row_actions::{actions_cell, actions_head, icon_download, icon_link};
 use crate::components::table::{table_body, table_cell, table_head, table_header, table_row};
 use crate::forms::refused;
@@ -127,6 +127,7 @@ pub(crate) async fn file_list(
                 (texts.t("files.list.empty"))
             </p>
         } else {
+            list_total(total: paged.total)
             files_table(texts: texts, rows: paged.items.clone())
             pagination(
                 page: &page,

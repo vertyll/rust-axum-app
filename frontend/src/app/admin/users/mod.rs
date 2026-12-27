@@ -14,7 +14,7 @@ use crate::components::badge::{BadgeVariant, badge};
 use crate::components::data_table::data_table;
 use crate::components::icon::Icon;
 use crate::components::page_header::page_header;
-use crate::components::pagination::{DEFAULT_PAGE_SIZE, PageInfo, load_page, page_request, pagination};
+use crate::components::pagination::{DEFAULT_PAGE_SIZE, PageInfo, list_total, load_page, page_request, pagination};
 use crate::components::row_actions::{actions_cell, actions_head, icon_link};
 use crate::components::table::{table_body, table_cell, table_head, table_header, table_row};
 use crate::i18n::texts;
@@ -53,6 +53,7 @@ pub(crate) async fn user_list(
         .map_err(BackendError::into_page_error)?;
 
     Ok(view! {
+        list_total(total: paged.total)
         data_table(
             table_header(
                 table_row(

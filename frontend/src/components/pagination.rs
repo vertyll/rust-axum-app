@@ -204,6 +204,16 @@ pub async fn pagination(
     })
 }
 
+/// How many items the whole list has, over it.
+#[component]
+pub async fn list_total(cx: &Cx, total: u64) -> Result<impl View> {
+    let count = i64::try_from(total).expect("a count is small");
+    let label = texts(cx)
+        .await?
+        .t_with("common.pagination.total", vec![("count", count.into())]);
+    Ok(view! { <p role="status" class="mb-3 text-sm text-muted-foreground">(label)</p> })
+}
+
 /// How many items a page has; another number starts from the first page.
 #[component]
 async fn size_choice(
