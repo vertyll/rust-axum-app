@@ -6,7 +6,8 @@
 //! so the back-end authorizes it exactly as it would a call from the browser,
 //! and every `Set-Cookie` the back-end answers with is passed on to the
 //! browser. A change also sends the token back in `X-XSRF-TOKEN`, as a script
-//! of the browser would. The back-end never sees a `Sec-Fetch-Site` header
+//! of the browser would. Every call goes on under the flow id
+//! of the request it is made for. The back-end never sees a `Sec-Fetch-Site` header
 //! from here; the origin of the browser's own request was already checked by
 //! the router's origin policy, before any route could echo the token.
 
@@ -24,6 +25,8 @@ use topcoat::cookie::{Cookie, Cookies, cookies};
 use topcoat::router::error::{forbidden, internal_server_error, not_found, unauthorized};
 
 pub use problem::Problem;
+
+use crate::flow_id::{self, flow_id};
 
 const CSRF_COOKIE: &str = "XSRF-TOKEN";
 const CSRF_HEADER: &str = "x-xsrf-token";
@@ -164,7 +167,10 @@ fn cookie_header<'a>(sent: impl Iterator<Item = &'a Cookie<'static>>) -> Option<
 
 pub fn public_request(cx: &Cx, method: Method, path: &str) -> RequestBuilder {
     let backend = backend(cx);
-    backend.api.request(method, backend.url(path))
+    backend
+        .api
+        .request(method, backend.url(path))
+        .header(flow_id::HEADER, flow_id(cx))
 }
 
 pub async fn send(cx: &Cx, request: RequestBuilder) -> Result<Response, BackendError> {

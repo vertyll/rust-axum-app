@@ -9,6 +9,7 @@ mod backend;
 mod components;
 mod config;
 mod content_security_policy;
+mod flow_id;
 mod forms;
 mod i18n;
 mod keycloak;
@@ -25,6 +26,7 @@ use tracing_subscriber::util::SubscriberInitExt;
 use crate::backend::Backend;
 use crate::config::AppConfig;
 use crate::content_security_policy::ContentSecurityPolicy;
+use crate::flow_id::FlowIdLayer;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -49,6 +51,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .layer(CookieLayer::new())
         .assets(AssetBundle::load()?)
         .layer(RuntimeLayer::new())
+        .layer(FlowIdLayer)
         .with(Backend::new(
             &config.backend_url,
             config.backend_timeout,

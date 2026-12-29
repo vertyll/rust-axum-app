@@ -11,7 +11,7 @@ use axum::Extension;
 use axum::Json;
 use axum::Router;
 use axum::http::Request;
-use axum::middleware::from_fn_with_state;
+use axum::middleware::{from_fn, from_fn_with_state};
 use axum::routing::get;
 use fred::prelude::{ClientLike, Config as RedisConfig, PerformanceConfig, Pool as RedisPool, ReconnectPolicy};
 use jiff::{SignedDuration, Timestamp};
@@ -44,7 +44,7 @@ use crate::keycloak_account::application::KeycloakAccountService;
 use crate::keycloak_account::infrastructure::http as keycloak_account_http;
 use crate::keycloak_account::infrastructure::keycloak::HttpAccountApi;
 use crate::shared_http::pagination::Paging;
-use crate::shared_http::{problem, timeout};
+use crate::shared_http::{flow_id, problem, timeout};
 use crate::shared_kernel::messages::Messages;
 use crate::translations::application::TranslationsService;
 use crate::translations::application::permissions::CATALOGUE as TRANSLATIONS_CATALOGUE;
@@ -265,10 +265,17 @@ pub fn router(services: &Services, config: &AppConfig, redis: RedisPool) -> Rout
         .layer(CatchPanicLayer::custom(problem::panicked))
         .layer(
             // The span names the path only: a query may carry an authorization code or a link's signature.
+            // At the level the application logs at by default, or the lines would lack the flow id.
             TraceLayer::new_for_http().make_span_with(|request: &Request<_>| {
-                tracing::debug_span!("request", method = %request.method(), path = %request.uri().path())
+                tracing::info_span!(
+                    "request",
+                    flow_id = flow_id::of(request),
+                    method = %request.method(),
+                    path = %request.uri().path(),
+                )
             }),
         )
+        .layer(from_fn(flow_id::follow))
 }
 
 /// How long an allowed upload may stay pending before it counts as abandoned.

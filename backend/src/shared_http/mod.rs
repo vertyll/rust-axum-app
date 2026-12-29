@@ -1,6 +1,7 @@
-//! What every module's HTTP adapter shares: problem documents, paging and the
-//! time limit on a request.
+//! What every module's HTTP adapter shares: problem documents, paging, the time
+//! limit on a request and the id it is followed by.
 
+pub mod flow_id;
 pub mod pagination;
 
 pub const MESSAGES: crate::shared_kernel::messages::Messages = crate::shared_kernel::messages::Messages {

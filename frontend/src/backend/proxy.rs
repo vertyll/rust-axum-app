@@ -20,6 +20,7 @@ use topcoat::router::response::Response;
 use topcoat::router::{Body, StatusCode, path_param, route};
 
 use super::backend;
+use crate::flow_id::{self, flow_id};
 
 path_param!(pub *rest);
 
@@ -83,6 +84,7 @@ pub async fn forward_changed(
     let sent = uri(cx).path_and_query().map_or("/", |path| path.as_str());
     let mut path_and_query = without_prefix(sent).to_owned();
     let mut request_headers = passed_on(headers(cx));
+    request_headers.insert(flow_id::HEADER, flow_id(cx).clone());
     change(&mut path_and_query, &mut request_headers);
 
     let backend = backend(cx);

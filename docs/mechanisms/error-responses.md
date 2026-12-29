@@ -22,3 +22,11 @@ Two refusals come from the router rather than a module. A request to the API tha
 answered `503` with `errors.timeout`; the local disk's `/uploads` transfers have no such limit, as they last as long as
 the file takes. A handler that panics is answered `500` with `errors.internal`, and what the panic said goes to the log
 only.
+
+## The id of a request
+
+Every response, a refusal included, returns the id its request was followed by in `X-Flow-ID`, and every line logged for
+the request has it, so whoever reports a fault can say which request it was. The id is the one the caller sent, if it is
+1 to 128 letters, digits and `/`, `+`, `_`, `-` or `=`, and a new UUID otherwise. The front end takes or makes it
+in `src/flow_id.rs` and sends it with every call to the back end, which does the same in `src/shared_http/flow_id.rs`,
+so one id names a page and all the calls made for it. In both it is a field of the span of the request.
