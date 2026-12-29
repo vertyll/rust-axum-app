@@ -123,10 +123,16 @@ fn status_code<S: serde::Serializer>(status: &StatusCode, serializer: S) -> Resu
     serializer.serialize_u16(status.as_u16())
 }
 
+/// A body whose fields are wrong is a `400`, as every other wrong field is,
+/// and not axum's `422`.
 impl From<JsonRejection> for Problem {
     fn from(rejection: JsonRejection) -> Self {
         tracing::debug!("rejected request body: {rejection}");
-        Self::new(rejection.status(), BAD_REQUEST)
+        let status = match &rejection {
+            JsonRejection::JsonDataError(_) => StatusCode::BAD_REQUEST,
+            other => other.status(),
+        };
+        Self::new(status, BAD_REQUEST)
     }
 }
 
@@ -188,11 +194,31 @@ pub fn panicked(panic: Box<dyn Any + Send + 'static>) -> Response {
 mod tests {
     use std::borrow::Cow;
 
-    use axum::http::StatusCode;
+    use axum::body::Body;
+    use axum::extract::FromRequest;
+    use axum::http::{Request, StatusCode};
     use serde_json::json;
     use validator::{ValidationError, ValidationErrors};
 
-    use super::{Problem, panicked};
+    use super::{JsonBody, Problem, panicked};
+
+    #[tokio::test]
+    async fn a_field_the_api_does_not_know_is_a_bad_request() {
+        #[derive(serde::Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Named {
+            #[expect(dead_code, reason = "only read from the body")]
+            name: String,
+        }
+        let request = Request::post("/")
+            .header("content-type", "application/json")
+            .body(Body::from(r#"{"name": "a", "nmae": "b"}"#))
+            .unwrap();
+
+        let refusal = JsonBody::<Named>::from_request(request, &()).await.err().unwrap();
+
+        assert_eq!(refusal.status, StatusCode::BAD_REQUEST);
+    }
 
     #[test]
     fn validation_lists_keys_and_never_echoes_the_submitted_value() {

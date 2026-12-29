@@ -49,6 +49,7 @@ async fn keep_my_language<A: AccountApi>(
 /// `PUT /users/me/language`: a language this application has, which the realm
 /// supports too, as a test checks.
 #[derive(Debug, Deserialize, Validate)]
+#[serde(deny_unknown_fields)]
 struct AccountLanguageRequest {
     #[validate(custom(function = "supported_language", message = "validation.invalid"))]
     language: String,

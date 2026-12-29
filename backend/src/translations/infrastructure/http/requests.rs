@@ -4,6 +4,7 @@ use validator::Validate;
 use crate::translations::domain::TranslationStatus;
 
 #[derive(Debug, Deserialize, Validate)]
+#[serde(deny_unknown_fields)]
 pub struct TranslationRequest {
     #[validate(length(max = 2000, message = "translations.validators.message.length"))]
     pub text: String,

@@ -5,6 +5,7 @@ use crate::files::application::commands::RequestUpload;
 
 /// The upload the browser asks to make.
 #[derive(Debug, Deserialize, Validate)]
+#[serde(deny_unknown_fields)]
 pub struct UploadTicketRequest {
     #[validate(length(min = 1, max = 255, message = "files.validators.file.name.length"))]
     pub original_name: String,

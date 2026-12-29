@@ -89,6 +89,8 @@ roles grant the permission `P`. Each module declares the permissions it checks: 
 - The paths stand at the root, without a version or an `/api` prefix; the front-end adds and removes the prefix, which
   tells the API apart from its pages.
 - Fields and parameters are in `snake_case`, and the constants of an enumeration in `UPPER_SNAKE_CASE`.
+- A field the API does not know is refused with `400` rather than passed over (`#[serde(deny_unknown_fields)]` on
+  every request), so a misspelled name is found at once.
 - An identifier is a string in JSON, whatever the database keeps; a path whose identifier is none answers `404`.
 - `PUT` takes a whole resource; `PATCH /files/{id}` takes only the fields that change.
 - What a request does to a resource is a resource of its own, a noun: `PUT /files/{id}/confirmation`,

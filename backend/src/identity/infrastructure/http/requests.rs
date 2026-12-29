@@ -7,6 +7,7 @@ use crate::identity::application::{NewRole, RoleChanges};
 
 /// `POST /roles`. The name is checked by the domain, as Keycloak takes it.
 #[derive(Debug, Deserialize, Validate)]
+#[serde(deny_unknown_fields)]
 pub struct NewRoleRequest {
     pub name: String,
     #[serde(default)]
@@ -31,6 +32,7 @@ impl From<NewRoleRequest> for NewRole {
 
 /// `PUT /roles/{name}`: what the role becomes, every field given.
 #[derive(Debug, Deserialize, Validate)]
+#[serde(deny_unknown_fields)]
 pub struct RoleChangesRequest {
     #[validate(length(max = 255, message = "roles.validators.description.length"))]
     pub description: String,
