@@ -22,6 +22,8 @@ use tower_http::trace::TraceLayer;
 use tower_sessions::cookie::SameSite;
 use tower_sessions::cookie::time::Duration;
 use tower_sessions::{Expiry, SessionManagerLayer};
+use tracing::Instrument;
+use uuid::Uuid;
 
 use crate::files::application::FilesService;
 use crate::files::application::permissions::CATALOGUE as FILES_CATALOGUE;
@@ -292,12 +294,18 @@ pub async fn sweep_abandoned_uploads(files: Arc<AppFilesService>, shutdown: Canc
             () = shutdown.cancelled() => return,
             _ = ticks.tick() => {}
         }
-        let before = Timestamp::now() - ABANDONED_AFTER;
-        match files.sweep_abandoned(before).await {
-            Ok(0) => {}
-            Ok(removed) => tracing::info!(removed, "abandoned uploads removed"),
-            Err(err) => tracing::warn!("abandoned uploads could not be removed: {err}"),
-        }
+        // No request began this, so each sweep is followed by an id of its own.
+        let sweep = tracing::info_span!("sweep", flow_id = %Uuid::new_v4());
+        remove_abandoned_uploads(&files).instrument(sweep).await;
+    }
+}
+
+async fn remove_abandoned_uploads(files: &AppFilesService) {
+    let before = Timestamp::now() - ABANDONED_AFTER;
+    match files.sweep_abandoned(before).await {
+        Ok(0) => {}
+        Ok(removed) => tracing::info!(removed, "abandoned uploads removed"),
+        Err(err) => tracing::warn!("abandoned uploads could not be removed: {err}"),
     }
 }
 

@@ -30,3 +30,4 @@ the request has it, so whoever reports a fault can say which request it was. The
 1 to 128 letters, digits and `/`, `+`, `_`, `-` or `=`, and a new UUID otherwise. The front end takes or makes it
 in `src/flow_id.rs` and sends it with every call to the back end, which does the same in `src/shared_http/flow_id.rs`,
 so one id names a page and all the calls made for it. In both it is a field of the span of the request.
+Each sweep of abandoned uploads, which no request began, has an id of its own.

@@ -37,7 +37,7 @@ The contract between the code and an administrator:
 A key needs a text in one language only, and the application starts without the other. A new text is a new key in one
 of the files. The catalog leaves the text out for a reader of the other language, who sees the key itself, such as
 `common.save`, until an administrator fills it in on the translations page, which marks it and can list only the
-missing ones (`?status=missing`). It is never taken from the other language: that would look finished, while a key shows
+missing ones (`?status=MISSING`). It is never taken from the other language: that would look finished, while a key shows
 what is missing. A key with no text in any language is a mistake, and the application does not start.
 
 Each language is on its own: a text filled in or changed in Polish does not stop the English one from following its

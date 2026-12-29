@@ -174,7 +174,7 @@ pub async fn navbar(cx: &Cx) -> Result<impl View> {
                         href: href!(home),
                         attrs: attributes! {
                             class=(class!(
-                                "text-lg font-bold whitespace-nowrap",
+                                "text-base font-bold whitespace-nowrap md:text-lg",
                                 "hidden md:block" if current.is_some(),
                             ))
                         },
@@ -228,7 +228,7 @@ pub async fn navbar(cx: &Cx) -> Result<impl View> {
                         )
                     }
                 </div>
-                <div class="flex items-center gap-1">
+                <div class="flex items-center md:gap-1">
                     if current.is_some() {
                         dropdown(
                             label: texts.t("layout.nav.toggle"),

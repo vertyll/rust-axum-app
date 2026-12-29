@@ -26,7 +26,7 @@ pub async fn card(cx: &Cx, #[default] mut attrs: Attributes, #[default] child: C
 pub async fn card_header(cx: &Cx, #[default] mut attrs: Attributes, #[default] child: Child<'_>) -> Result<impl View> {
     Ok(view! {
         <div
-            class=(class!("flex flex-col gap-1.5 px-6", attrs.remove("class")))
+            class=(class!("flex flex-col gap-1.5 px-4 sm:px-6", attrs.remove("class")))
             (attrs)
         >
             (child)
@@ -67,7 +67,9 @@ pub async fn card_description(
 /// The main body of a [`card`].
 #[component]
 pub async fn card_content(cx: &Cx, #[default] mut attrs: Attributes, #[default] child: Child<'_>) -> Result<impl View> {
-    Ok(view! { <div class=(class!("px-6", attrs.remove("class"))) (attrs)>(child)</div> })
+    Ok(view! {
+        <div class=(class!("px-4 sm:px-6", attrs.remove("class"))) (attrs)>(child)</div>
+    })
 }
 
 /// The closing section of a [`card`], a horizontal row for actions.
@@ -75,7 +77,7 @@ pub async fn card_content(cx: &Cx, #[default] mut attrs: Attributes, #[default] 
 pub async fn card_footer(cx: &Cx, #[default] mut attrs: Attributes, #[default] child: Child<'_>) -> Result<impl View> {
     Ok(view! {
         <div
-            class=(class!("flex items-center gap-2 px-6", attrs.remove("class")))
+            class=(class!("flex items-center gap-2 px-4 sm:px-6", attrs.remove("class")))
             (attrs)
         >
             (child)

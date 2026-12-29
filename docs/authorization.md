@@ -96,7 +96,7 @@ needs, and which does no I/O. Who holds a role is read from the accounts mirrore
 A role a person can hold is a realm role, since the token carries realm roles. Making or removing a role here does the
 same in Keycloak, and giving a person a role is done in Keycloak, through its admin API, as the application's service
 account. The service account of the `rust-axum-app` client holds `manage-realm` and `manage-users` of
-`realm-management` for that.
+`realm-management` for that, and the client the `kc-admin-api` client scope, without which Keycloak refuses its token.
 
 | Here            | In Keycloak                                  |
 |-----------------|----------------------------------------------|
