@@ -64,7 +64,7 @@ pub enum TranslationStatus {
     /// Without a message, so readers see the key.
     Missing,
     /// Worded differently from the default.
-    Customized,
+    Overridden,
     /// Worded differently from a default that has changed since.
     Outdated,
 }
@@ -121,7 +121,7 @@ impl Translation {
     pub fn is_in(&self, status: TranslationStatus) -> bool {
         Language::ALL.into_iter().any(|language| match status {
             TranslationStatus::Missing => !self.message.has(language),
-            TranslationStatus::Customized => self.is_customized(language),
+            TranslationStatus::Overridden => self.is_customized(language),
             TranslationStatus::Outdated => self.outdated_default(language).is_some(),
         })
     }
@@ -283,7 +283,7 @@ mod tests {
         translation.customize(Language::Pl, "Za krótkie", NOW).unwrap();
         translation.customize(Language::Pl, &default, NOW).unwrap();
 
-        assert!(!translation.is_in(TranslationStatus::Customized));
+        assert!(!translation.is_in(TranslationStatus::Overridden));
     }
 
     #[test]
@@ -301,7 +301,7 @@ mod tests {
                 name: "user".to_string()
             })
         );
-        assert!(!translation.is_in(TranslationStatus::Customized));
+        assert!(!translation.is_in(TranslationStatus::Overridden));
     }
 
     #[test]
@@ -355,7 +355,7 @@ mod tests {
 
         assert!(terms.refresh_default(&default, NOW));
         assert_eq!(terms.message, default);
-        assert!(!terms.is_in(TranslationStatus::Customized));
+        assert!(!terms.is_in(TranslationStatus::Overridden));
         assert!(!terms.refresh_default(&default, NOW));
     }
 
@@ -376,7 +376,7 @@ mod tests {
 
         save.reset(Language::Pl, NOW).unwrap();
         assert_eq!(save.message, text("Zapisz zmiany", "Save changes"));
-        assert!(!save.is_in(TranslationStatus::Customized));
+        assert!(!save.is_in(TranslationStatus::Overridden));
     }
 
     #[test]
@@ -386,7 +386,7 @@ mod tests {
 
         save.refresh_default(&text("Zachowaj", "Save"), NOW);
 
-        assert!(!save.is_in(TranslationStatus::Customized));
+        assert!(!save.is_in(TranslationStatus::Overridden));
     }
 
     #[test]

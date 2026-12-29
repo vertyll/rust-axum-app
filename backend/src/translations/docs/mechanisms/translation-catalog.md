@@ -56,7 +56,7 @@ The page of a message shows the old default and the new one, and the administrat
 An override equal to its default is none, so a new default that says the same as the override ends it. A text filled in
 where the language had no default is outdated once the code ships one. `GET /admin/translations` answers with the
 old default of each outdated text in `overridden_default`, and `?status=` lists only the messages with a text that is
-`MISSING`, `OUTDATED` or `CUSTOMIZED`.
+`MISSING`, `OUTDATED` or `OVERRIDDEN`.
 
 Overrides made before this was recorded count from the default they had at that moment, so they become outdated only
 with the next change of it.

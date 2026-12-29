@@ -123,7 +123,7 @@ links, and `PageRequest::read` in `shared_kernel` reads the page.
 Files and accounts, which grow with use, are paged by the database, by their identifiers, with a count; the newest files
 come first, accounts in the order they were mirrored. Roles and messages, bounded by the code and the configuration, are
 paged in memory, and `/admin/translations` also takes `q`, which keeps the messages whose key or text, in either
-language, holds it, and `status`, `MISSING`, `OUTDATED` or `CUSTOMIZED`, which keeps those that are so in one of the
+language, holds it, and `status`, `MISSING`, `OUTDATED` or `OVERRIDDEN`, which keeps those that are so in one of the
 languages. A message comes with its `translations`, one for each language: the `text` shown, the `default_text`, whether
 it is `customized`, and the `overridden_default` of an outdated one. `PageRequest` and `PageResult` are in
 `shared_kernel`, `PageQuery` and `PageResponse` in `shared_http`.

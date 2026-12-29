@@ -196,7 +196,7 @@ mod tests {
         let translations = service.list("", None).await.unwrap();
         assert_eq!(translations[0].message, text("Aa", "A"));
         assert!(translations[0].is_customized(Language::Pl) && !translations[0].is_customized(Language::En));
-        assert!(!translations[1].is_in(TranslationStatus::Customized));
+        assert!(!translations[1].is_in(TranslationStatus::Overridden));
     }
 
     #[tokio::test]
@@ -216,7 +216,7 @@ mod tests {
                 .await
                 .unwrap()
                 .iter()
-                .all(|translation| !translation.is_in(TranslationStatus::Customized))
+                .all(|translation| !translation.is_in(TranslationStatus::Overridden))
         );
     }
 

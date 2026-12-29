@@ -103,7 +103,7 @@ pub fn rejections(problem: &Problem) -> Vec<Rejection> {
 }
 
 /// The messages that hold `filter`; `status`, when not empty, leaves those
-/// with a language that is `MISSING`, `CUSTOMIZED` or `OUTDATED`.
+/// with a language that is `MISSING`, `OVERRIDDEN` or `OUTDATED`.
 pub async fn list(
     cx: &Cx,
     filter: &str,

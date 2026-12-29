@@ -100,7 +100,7 @@ async fn list<R: TranslationRepository>(
 }
 
 /// `?q=` keeps the messages whose key or text, in either language, holds it;
-/// `?status=` those with a language that is `MISSING`, `CUSTOMIZED` or
+/// `?status=` those with a language that is `MISSING`, `OVERRIDDEN` or
 /// `OUTDATED`.
 #[derive(Debug, Deserialize)]
 struct ListQuery {

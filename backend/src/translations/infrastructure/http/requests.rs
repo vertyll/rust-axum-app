@@ -14,7 +14,7 @@ pub struct TranslationRequest {
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum StatusFilter {
     Missing,
-    Customized,
+    Overridden,
     Outdated,
 }
 
@@ -22,7 +22,7 @@ impl From<StatusFilter> for TranslationStatus {
     fn from(filter: StatusFilter) -> Self {
         match filter {
             StatusFilter::Missing => Self::Missing,
-            StatusFilter::Customized => Self::Customized,
+            StatusFilter::Overridden => Self::Overridden,
             StatusFilter::Outdated => Self::Outdated,
         }
     }
