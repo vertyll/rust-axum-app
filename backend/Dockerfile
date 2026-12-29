@@ -13,7 +13,7 @@ RUN mkdir -p src/bin && echo "fn main() {}" > src/main.rs && echo "fn main() {}"
 
 FROM deps AS build
 COPY src/ src/
-COPY translations/ translations/
+COPY i18n/ i18n/
 COPY toasty/ toasty/
 RUN touch src/main.rs src/lib.rs src/bin/cli.rs && cargo build --release --locked
 

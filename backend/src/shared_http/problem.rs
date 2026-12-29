@@ -3,6 +3,7 @@
 
 use std::any::Any;
 use std::collections::BTreeMap;
+use utoipa::ToSchema;
 
 use axum::extract::FromRequest;
 use axum::extract::FromRequestParts;
@@ -22,18 +23,21 @@ pub const INTERNAL: &str = "errors.internal";
 pub const TIMEOUT: &str = "errors.timeout";
 const INVALID_VALUE: &str = "validation.invalid";
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, ToSchema)]
 pub struct Problem {
     #[serde(rename = "type")]
     type_uri: &'static str,
     title: &'static str,
     #[serde(serialize_with = "status_code")]
+    #[schema(value_type = u16)]
     status: StatusCode,
     detail: String,
     code: String,
     #[serde(skip_serializing_if = "Map::is_empty")]
+    #[schema(value_type = Object, required = false)]
     args: Map<String, Value>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    #[schema(required = false)]
     errors: BTreeMap<String, Vec<String>>,
 }
 

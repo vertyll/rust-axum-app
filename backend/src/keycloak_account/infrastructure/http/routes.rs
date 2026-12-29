@@ -1,9 +1,11 @@
 use std::sync::Arc;
+use utoipa::ToSchema;
+use utoipa_axum::router::OpenApiRouter;
+use utoipa_axum::routes;
 
+use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
-use axum::routing::{get, put};
-use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
 use validator::{Validate, ValidationError};
 
@@ -16,13 +18,21 @@ use crate::translations::contracts::Language;
 
 type Account<A> = State<Arc<KeycloakAccountService<A>>>;
 
-pub fn account_router<A: AccountApi>(account: Arc<KeycloakAccountService<A>>) -> Router {
-    Router::new()
-        .route("/me/second-factor", get(my_second_factor))
-        .route("/me/language", put(keep_my_language))
+pub fn account_router<A: AccountApi>(account: Arc<KeycloakAccountService<A>>) -> OpenApiRouter {
+    OpenApiRouter::new()
+        .routes(routes!(my_second_factor))
+        .routes(routes!(keep_my_language))
         .with_state(account)
 }
 
+#[utoipa::path(
+    get,
+    path = "/me/second-factor",
+    tag = "Users",
+    summary = "Get whether the caller has a second factor",
+    security(("bearerAuth" = [])),
+    responses((status = 200, description = "The second factor.", body = SecondFactorResponse)),
+)]
 async fn my_second_factor<A: AccountApi>(
     State(account): Account<A>,
     CallerToken(token): CallerToken,
@@ -32,6 +42,15 @@ async fn my_second_factor<A: AccountApi>(
 
 /// Stores the language the reader chose here on their Keycloak account, which
 /// Keycloak's pages show a signed-in person in.
+#[utoipa::path(
+    put,
+    path = "/me/language",
+    tag = "Users",
+    summary = "Keep the language of the account of the caller",
+    request_body = AccountLanguageRequest,
+    security(("bearerAuth" = [])),
+    responses((status = 204, description = "The language is kept.")),
+)]
 async fn keep_my_language<A: AccountApi>(
     State(account): Account<A>,
     CallerToken(token): CallerToken,
@@ -48,7 +67,7 @@ async fn keep_my_language<A: AccountApi>(
 
 /// `PUT /users/me/language`: a language this application has, which the realm
 /// supports too, as a test checks.
-#[derive(Debug, Deserialize, Validate)]
+#[derive(Debug, Deserialize, Validate, ToSchema)]
 #[serde(deny_unknown_fields)]
 struct AccountLanguageRequest {
     #[validate(custom(function = "supported_language", message = "validation.invalid"))]
@@ -64,17 +83,24 @@ fn supported_language(language: &str) -> Result<(), ValidationError> {
 
 /// Whether the caller set up a second factor, and the credential Keycloak's
 /// `delete_credential` action removes.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, ToSchema)]
 struct SecondFactorResponse {
     enabled: bool,
-    credential_id: Option<String>,
+    credential: Option<CredentialReference>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+struct CredentialReference {
+    id: String,
 }
 
 impl From<Option<SecondFactor>> for SecondFactorResponse {
     fn from(second_factor: Option<SecondFactor>) -> Self {
         Self {
             enabled: second_factor.is_some(),
-            credential_id: second_factor.map(|factor| factor.credential_id),
+            credential: second_factor.map(|factor| CredentialReference {
+                id: factor.credential_id,
+            }),
         }
     }
 }

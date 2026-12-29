@@ -5,6 +5,8 @@
 use std::fmt;
 use std::str::FromStr;
 use std::sync::Arc;
+use utoipa::IntoParams;
+use utoipa::ToSchema;
 
 use aes_gcm::aead::{Aead, Payload};
 use aes_gcm::{Aes256Gcm, Key, KeyInit, Nonce};
@@ -107,11 +109,14 @@ impl Paging {
     }
 }
 
-#[derive(Debug, Deserialize, Validate)]
-struct PageQuery {
+#[derive(Debug, Deserialize, Validate, IntoParams)]
+#[into_params(parameter_in = Query)]
+pub(crate) struct PageQuery {
+    /// Taken from a link of another page.
     cursor: Option<String>,
     #[serde(default = "default_limit")]
     #[validate(range(min = 1, max = MAX_PAGE_SIZE, message = "pagination.validators.size.range"))]
+    #[param(minimum = 1, maximum = 100, default = 20)]
     limit: u32,
 }
 
@@ -195,7 +200,7 @@ fn name_of(address: &Uri) -> String {
     format!("{}?{filters:?}", address.path())
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, ToSchema)]
 pub struct PageResponse<T> {
     pub items: Vec<T>,
     pub total: u64,
@@ -213,7 +218,7 @@ pub struct PageResponse<T> {
 
 /// A whole collection, in an object so that a page or a total can be added
 /// without breaking a client.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, ToSchema)]
 pub struct ListResponse<T> {
     pub items: Vec<T>,
 }

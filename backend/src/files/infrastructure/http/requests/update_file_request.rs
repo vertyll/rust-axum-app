@@ -1,9 +1,10 @@
 use serde::Deserialize;
+use utoipa::ToSchema;
 use validator::Validate;
 
 use crate::files::application::commands::UpdateFileMeta;
 
-#[derive(Debug, Deserialize, Validate)]
+#[derive(Debug, Deserialize, Validate, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct UpdateFileRequest {
     #[validate(length(min = 1, max = 255, message = "files.validators.file.name.length"))]

@@ -81,6 +81,14 @@ jobs:
       - name: Test
         run: cargo test --locked
 
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - name: Lint the description of the API
+        run: npx --yes @stoplight/spectral-cli@6.17.1 lint target/openapi/openapi.json --ruleset config/spectral/ruleset.yaml --fail-severity warn --fail-on-unmatched-globs
+
   image:
     name: Image
     needs: [lint, test]

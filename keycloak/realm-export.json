@@ -305,8 +305,8 @@
       "email": "user@rust-axum-app.local",
       "emailVerified": true,
       "enabled": true,
-      "firstName": "Jan",
-      "lastName": "Kowalski",
+      "firstName": "Test",
+      "lastName": "User 1",
       "attributes": {
         "terms_and_conditions": [
           "1790973633"

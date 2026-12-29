@@ -1,16 +1,18 @@
 use jiff::Timestamp;
 use serde::Serialize;
+use utoipa::ToSchema;
 
 use crate::identity::application::AuthSession;
 use crate::identity::domain::{Grants, RegisteredPermission, Role, RoleName, User};
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, ToSchema)]
 pub struct UserResponse {
     pub id: String,
     pub keycloak_id: String,
     pub email: String,
     pub first_name: String,
     pub last_name: String,
+    #[schema(value_type = Vec<String>)]
     pub roles: Vec<RoleName>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
@@ -31,25 +33,35 @@ impl From<User> for UserResponse {
     }
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, ToSchema)]
 pub struct SessionResponse {
-    pub user_id: String,
-    pub email: String,
+    pub user: SessionUser,
+    #[schema(value_type = Vec<String>)]
     pub roles: Vec<RoleName>,
+}
+
+/// The signed-in person, known by the identifier Keycloak gave them.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct SessionUser {
+    pub id: String,
+    pub email: String,
 }
 
 impl From<&AuthSession> for SessionResponse {
     fn from(session: &AuthSession) -> Self {
         Self {
-            user_id: session.identity.keycloak_id.to_string(),
-            email: session.identity.email.to_string(),
+            user: SessionUser {
+                id: session.identity.keycloak_id.to_string(),
+                email: session.identity.email.to_string(),
+            },
             roles: session.identity.roles.clone(),
         }
     }
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, ToSchema)]
 pub struct RoleResponse {
+    #[schema(value_type = String)]
     pub name: RoleName,
     pub description: String,
     pub unrestricted: bool,
@@ -71,13 +83,13 @@ impl From<Role> for RoleResponse {
     }
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, ToSchema)]
 pub struct ModuleResponse {
     pub module: String,
     pub permissions: Vec<PermissionResponse>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, ToSchema)]
 pub struct PermissionResponse {
     pub name: String,
     pub description: String,
@@ -107,7 +119,7 @@ impl ModuleResponse {
 }
 
 /// What the caller's roles grant: every permission when `unrestricted`.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, ToSchema)]
 pub struct GrantsResponse {
     pub unrestricted: bool,
     pub permissions: Vec<String>,

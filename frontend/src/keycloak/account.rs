@@ -38,19 +38,24 @@ pub enum AccountAction {
 /// The reader's second factor, as the back-end reads it from Keycloak.
 #[derive(Debug, Deserialize)]
 pub struct SecondFactor {
-    credential_id: Option<String>,
+    credential: Option<Credential>,
+}
+
+#[derive(Debug, Deserialize)]
+struct Credential {
+    id: String,
 }
 
 impl SecondFactor {
     pub const fn is_on(&self) -> bool {
-        self.credential_id.is_some()
+        self.credential.is_some()
     }
 
     /// The action turning it off when it is on, which Keycloak asks to
     /// confirm, and setting it up when it is not.
     pub fn toggle(&self) -> AccountAction {
-        match &self.credential_id {
-            Some(id) => AccountAction::DeleteCredential(id.clone()),
+        match &self.credential {
+            Some(credential) => AccountAction::DeleteCredential(credential.id.clone()),
             None => AccountAction::ConfigureTotp,
         }
     }

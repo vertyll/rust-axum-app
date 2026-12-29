@@ -66,8 +66,8 @@ that forgets it fails at start rather than running with local defaults; every ot
 matching the containers above.
 
 On start, in the `local` environment, the application pushes the schema to the database, registers every module's
-permissions with the stock roles `admin` and `user`, and fills the translation catalog from the modules' `messages/` and
-the front-end's `backend/translations/`. It listens on `http://localhost:8080`, which only the front-end calls.
+permissions with the stock roles `admin` and `user`, and fills the translation catalog from the modules' `i18n/` and
+the front-end's `backend/i18n/`. It listens on `http://localhost:8080`, which only the front-end calls.
 
 ## Run the front-end
 

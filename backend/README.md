@@ -18,8 +18,8 @@ An Axum API over PostgreSQL and Redis, built as a modular monolith with hexagona
 | `src/shared_http`      | RFC 9457 problem documents, paging parameters and responses                            |
 | `src/bootstrap`        | the composition root: configuration, adapters and the router                           |
 | `src/bin/cli.rs`       | the `cli` binary, which drives the migrations                                          |
-| `src/*/messages`       | the messages each module answers with, in Polish and English                           |
-| `translations/<area>`  | the front-end's texts, one folder per area of its pages, such as `layout` or `files`   |
+| `src/*/i18n`           | the messages each module answers with, in Polish and English                           |
+| `i18n/<area>`          | the front-end's texts, one folder per area of its pages, such as `layout` or `files`   |
 | `toasty`               | the migrations and the schema snapshots                                                |
 
 ## Modules
@@ -44,7 +44,7 @@ declares its permissions and the stock roles that hold them ([Authorization](../
 ## Messages
 
 Every error is a message key with its arguments, never a sentence. Each module ships its messages in
-`src/<module>/messages`, and the front-end its texts in `translations/<area>`; at start-up they are merged into the
+`src/<module>/i18n`, and the front-end its texts in `i18n/<area>`; at start-up they are merged into the
 catalog, where an administrator may change any of them
 ([Translation catalog](src/translations/docs/mechanisms/translation-catalog.md)).
 

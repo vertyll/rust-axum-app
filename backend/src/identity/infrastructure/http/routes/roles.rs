@@ -3,11 +3,12 @@
 
 use std::sync::Arc;
 
+use axum::Json;
 use axum::extract::State;
 use axum::http::{StatusCode, header};
 use axum::response::IntoResponse;
-use axum::routing::{get, put};
-use axum::{Json, Router};
+use utoipa_axum::router::OpenApiRouter;
+use utoipa_axum::routes;
 use validator::Validate;
 
 use super::Identity;
@@ -19,18 +20,26 @@ use crate::identity::infrastructure::http::error::ApiError;
 use crate::identity::infrastructure::http::extract::Permitted;
 use crate::identity::infrastructure::http::requests::{NewRoleRequest, RoleChangesRequest};
 use crate::identity::infrastructure::http::responses::{ModuleResponse, RoleResponse};
-use crate::shared_http::pagination::{ListResponse, PageResponse, PagedList};
+use crate::shared_http::pagination::{ListResponse, PageQuery, PageResponse, PagedList};
 use crate::shared_http::problem::{JsonBody, PathParam};
 
-pub fn roles_router<P: IdentityPorts>(identity: Arc<IdentityService<P>>) -> Router {
-    Router::new()
-        .route("/permissions", get(permissions))
-        .route("/roles", get(list_roles).post(create_role))
-        .route("/roles/{name}", get(get_role).put(update_role).delete(delete_role))
-        .route("/users/{id}/roles/{name}", put(assign_role).delete(remove_role))
+pub fn roles_router<P: IdentityPorts>(identity: Arc<IdentityService<P>>) -> OpenApiRouter {
+    OpenApiRouter::new()
+        .routes(routes!(permissions))
+        .routes(routes!(list_roles, create_role))
+        .routes(routes!(get_role, update_role, delete_role))
+        .routes(routes!(assign_role, remove_role))
         .with_state(identity)
 }
 
+#[utoipa::path(
+    get,
+    path = "/permissions",
+    tag = "Roles",
+    summary = "Get every permission by module",
+    security(("bearerAuth" = ["ROLES_VIEW"])),
+    responses((status = 200, description = "The permissions.", body = ListResponse<ModuleResponse>)),
+)]
 async fn permissions<P: IdentityPorts>(
     State(identity): Identity<P>,
     Permitted(_caller, _): Permitted<RolesView>,
@@ -39,6 +48,15 @@ async fn permissions<P: IdentityPorts>(
     Ok(Json(ListResponse { items }))
 }
 
+#[utoipa::path(
+    get,
+    path = "/roles",
+    tag = "Roles",
+    summary = "Get the roles by pages",
+    params(PageQuery),
+    security(("bearerAuth" = ["ROLES_VIEW"])),
+    responses((status = 200, description = "A page of the roles.", body = PageResponse<RoleResponse>)),
+)]
 async fn list_roles<P: IdentityPorts>(
     State(identity): Identity<P>,
     Permitted(_caller, _): Permitted<RolesView>,
@@ -52,6 +70,15 @@ async fn list_roles<P: IdentityPorts>(
     ))))
 }
 
+#[utoipa::path(
+    get,
+    path = "/roles/{name}",
+    tag = "Roles",
+    summary = "Get a role",
+    params(("name" = String, Path)),
+    security(("bearerAuth" = ["ROLES_VIEW"])),
+    responses((status = 200, description = "The role.", body = RoleResponse)),
+)]
 async fn get_role<P: IdentityPorts>(
     State(identity): Identity<P>,
     Permitted(_caller, _): Permitted<RolesView>,
@@ -60,6 +87,15 @@ async fn get_role<P: IdentityPorts>(
     Ok(Json(identity.get_role(&name).await?.into()))
 }
 
+#[utoipa::path(
+    post,
+    path = "/roles",
+    tag = "Roles",
+    summary = "Create a role",
+    request_body = NewRoleRequest,
+    security(("bearerAuth" = ["ROLES_MANAGE"])),
+    responses((status = 201, description = "The role.", body = RoleResponse, headers(("Location" = String, description = "The address of the role.")))),
+)]
 async fn create_role<P: IdentityPorts>(
     State(identity): Identity<P>,
     Permitted(_caller, _): Permitted<RolesManage>,
@@ -72,6 +108,16 @@ async fn create_role<P: IdentityPorts>(
     Ok((StatusCode::CREATED, location, Json(RoleResponse::from(role))))
 }
 
+#[utoipa::path(
+    put,
+    path = "/roles/{name}",
+    tag = "Roles",
+    summary = "Change a role",
+    params(("name" = String, Path)),
+    request_body = RoleChangesRequest,
+    security(("bearerAuth" = ["ROLES_MANAGE"])),
+    responses((status = 200, description = "The role.", body = RoleResponse)),
+)]
 async fn update_role<P: IdentityPorts>(
     State(identity): Identity<P>,
     Permitted(_caller, _): Permitted<RolesManage>,
@@ -82,6 +128,15 @@ async fn update_role<P: IdentityPorts>(
     Ok(Json(identity.update_role(&name, request.into()).await?.into()))
 }
 
+#[utoipa::path(
+    delete,
+    path = "/roles/{name}",
+    tag = "Roles",
+    summary = "Delete a role",
+    params(("name" = String, Path)),
+    security(("bearerAuth" = ["ROLES_MANAGE"])),
+    responses((status = 204, description = "The role is gone.")),
+)]
 async fn delete_role<P: IdentityPorts>(
     State(identity): Identity<P>,
     Permitted(_caller, _): Permitted<RolesManage>,
@@ -91,6 +146,15 @@ async fn delete_role<P: IdentityPorts>(
     Ok(StatusCode::NO_CONTENT)
 }
 
+#[utoipa::path(
+    put,
+    path = "/users/{id}/roles/{name}",
+    tag = "Roles",
+    summary = "Give a user a role",
+    params(("id" = i64, Path), ("name" = String, Path)),
+    security(("bearerAuth" = ["USERS_MANAGE"])),
+    responses((status = 204, description = "The user has the role.")),
+)]
 async fn assign_role<P: IdentityPorts>(
     State(identity): Identity<P>,
     Permitted(_caller, _): Permitted<UsersManage>,
@@ -100,6 +164,15 @@ async fn assign_role<P: IdentityPorts>(
     Ok(StatusCode::NO_CONTENT)
 }
 
+#[utoipa::path(
+    delete,
+    path = "/users/{id}/roles/{name}",
+    tag = "Roles",
+    summary = "Take a role from a user",
+    params(("id" = i64, Path), ("name" = String, Path)),
+    security(("bearerAuth" = ["USERS_MANAGE"])),
+    responses((status = 204, description = "The user does not have the role.")),
+)]
 async fn remove_role<P: IdentityPorts>(
     State(identity): Identity<P>,
     Permitted(_caller, _): Permitted<UsersManage>,

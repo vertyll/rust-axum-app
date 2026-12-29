@@ -1,9 +1,10 @@
 use std::sync::Arc;
 
+use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
-use axum::routing::{get, post, put};
-use axum::{Json, Router};
+use utoipa_axum::router::OpenApiRouter;
+use utoipa_axum::routes;
 use validator::Validate;
 
 use super::Files;
@@ -15,24 +16,33 @@ use crate::files::infrastructure::http::error::ApiError;
 use crate::files::infrastructure::http::requests::{UpdateFileRequest, UploadTicketRequest};
 use crate::files::infrastructure::http::responses::{FileResponse, LinkResponse, UploadTicketResponse};
 use crate::identity::guards::Permitted;
-use crate::shared_http::pagination::{PageResponse, PagedList};
+use crate::shared_http::pagination::{PageQuery, PageResponse, PagedList};
 use crate::shared_http::problem::{JsonBody, PathParam};
 
-pub fn files_router<R, S>(files: Arc<FilesService<R, S>>) -> Router
+pub fn files_router<R, S>(files: Arc<FilesService<R, S>>) -> OpenApiRouter
 where
     R: FileRepository,
     S: FileStorage,
 {
-    Router::new()
-        .route("/", get(list_files))
-        .route("/upload-tickets", post(upload_ticket))
-        .route("/{id}", get(get_file).patch(update_file).delete(delete_file))
-        .route("/{id}/confirmation", put(confirm_upload))
-        .route("/{id}/download-link", get(download_link))
-        .route("/{id}/soft-deletion", put(soft_delete_file))
+    OpenApiRouter::new()
+        .routes(routes!(list_files))
+        .routes(routes!(upload_ticket))
+        .routes(routes!(get_file, update_file, delete_file))
+        .routes(routes!(confirm_upload))
+        .routes(routes!(download_link))
+        .routes(routes!(soft_delete_file))
         .with_state(files)
 }
 
+#[utoipa::path(
+    get,
+    path = "/",
+    tag = "Files",
+    summary = "Get the files by pages",
+    params(PageQuery),
+    security(("bearerAuth" = ["FILES_VIEW"])),
+    responses((status = 200, description = "A page of the files.", body = PageResponse<FileResponse>)),
+)]
 async fn list_files<R, S>(
     State(files): Files<R, S>,
     Permitted(_caller, _): Permitted<FilesView>,
@@ -45,6 +55,15 @@ where
     Ok(Json(list.answer(files.list(list.page()).await?)))
 }
 
+#[utoipa::path(
+    get,
+    path = "/{id}",
+    tag = "Files",
+    summary = "Get a file",
+    params(("id" = i64, Path)),
+    security(("bearerAuth" = ["FILES_VIEW"])),
+    responses((status = 200, description = "The file.", body = FileResponse)),
+)]
 async fn get_file<R, S>(
     State(files): Files<R, S>,
     Permitted(_caller, _): Permitted<FilesView>,
@@ -57,6 +76,15 @@ where
     Ok(Json(files.get(FileId(id)).await?.into()))
 }
 
+#[utoipa::path(
+    post,
+    path = "/upload-tickets",
+    tag = "Files",
+    summary = "Ask to upload a file",
+    request_body = UploadTicketRequest,
+    security(("bearerAuth" = ["FILES_MANAGE"])),
+    responses((status = 200, description = "The file awaiting its bytes, and where to send them.", body = UploadTicketResponse)),
+)]
 async fn upload_ticket<R, S>(
     State(files): Files<R, S>,
     Permitted(_caller, _): Permitted<FilesManage>,
@@ -70,6 +98,15 @@ where
     Ok(Json(files.request_upload(request.into()).await?.into()))
 }
 
+#[utoipa::path(
+    put,
+    path = "/{id}/confirmation",
+    tag = "Files",
+    summary = "Confirm that a file was uploaded",
+    params(("id" = i64, Path)),
+    security(("bearerAuth" = ["FILES_MANAGE"])),
+    responses((status = 200, description = "The file.", body = FileResponse)),
+)]
 async fn confirm_upload<R, S>(
     State(files): Files<R, S>,
     Permitted(_caller, _): Permitted<FilesManage>,
@@ -82,6 +119,15 @@ where
     Ok(Json(files.confirm_upload(FileId(id)).await?.into()))
 }
 
+#[utoipa::path(
+    get,
+    path = "/{id}/download-link",
+    tag = "Files",
+    summary = "Get a link to download a file",
+    params(("id" = i64, Path)),
+    security(("bearerAuth" = ["FILES_VIEW"])),
+    responses((status = 200, description = "The link.", body = LinkResponse)),
+)]
 async fn download_link<R, S>(
     State(files): Files<R, S>,
     Permitted(_caller, _): Permitted<FilesView>,
@@ -94,6 +140,16 @@ where
     Ok(Json(files.download_link(FileId(id)).await?.into()))
 }
 
+#[utoipa::path(
+    patch,
+    path = "/{id}",
+    tag = "Files",
+    summary = "Change what is known of a file",
+    params(("id" = i64, Path)),
+    request_body = UpdateFileRequest,
+    security(("bearerAuth" = ["FILES_MANAGE"])),
+    responses((status = 200, description = "The file.", body = FileResponse)),
+)]
 async fn update_file<R, S>(
     State(files): Files<R, S>,
     Permitted(_caller, _): Permitted<FilesManage>,
@@ -108,6 +164,15 @@ where
     Ok(Json(files.update(FileId(id), request.into()).await?.into()))
 }
 
+#[utoipa::path(
+    delete,
+    path = "/{id}",
+    tag = "Files",
+    summary = "Delete a file for good",
+    params(("id" = i64, Path)),
+    security(("bearerAuth" = ["FILES_MANAGE"])),
+    responses((status = 204, description = "The file is gone.")),
+)]
 async fn delete_file<R, S>(
     State(files): Files<R, S>,
     Permitted(_caller, _): Permitted<FilesManage>,
@@ -121,6 +186,15 @@ where
     Ok(StatusCode::NO_CONTENT)
 }
 
+#[utoipa::path(
+    put,
+    path = "/{id}/soft-deletion",
+    tag = "Files",
+    summary = "Move a file to the deleted ones",
+    params(("id" = i64, Path)),
+    security(("bearerAuth" = ["FILES_MANAGE"])),
+    responses((status = 204, description = "The file is marked as deleted.")),
+)]
 async fn soft_delete_file<R, S>(
     State(files): Files<R, S>,
     Permitted(caller, _): Permitted<FilesManage>,

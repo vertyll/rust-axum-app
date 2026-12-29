@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use utoipa::ToSchema;
 
 use jiff::Timestamp;
 use serde::Serialize;
@@ -9,7 +10,7 @@ use crate::translations::domain::{Language, LocalizedText, Rejection, RejectionR
 
 /// The messages of one language by their keys, in an object so that a field can
 /// be added without breaking a client.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, ToSchema)]
 pub struct CatalogueResponse {
     pub language: &'static str,
     pub entries: BTreeMap<String, String>,
@@ -25,7 +26,7 @@ impl CatalogueResponse {
     }
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, ToSchema)]
 pub struct TranslationResponse {
     pub key: String,
     /// One for each language of the application.
@@ -35,7 +36,7 @@ pub struct TranslationResponse {
 }
 
 /// What a key says in one language.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, ToSchema)]
 pub struct KeyTranslationResponse {
     pub language: &'static str,
     pub text: String,
@@ -73,7 +74,7 @@ impl KeyTranslationResponse {
     }
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, ToSchema)]
 pub struct ImportResponse {
     pub updated: usize,
     pub unchanged: usize,

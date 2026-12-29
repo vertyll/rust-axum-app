@@ -2,25 +2,36 @@
 //! of an upload here and fetches downloads from here. The signature in the link is
 //! the permission, checked on every request, so these routes need no session.
 
-use axum::Router;
 use axum::body::Body;
 use axum::extract::State;
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use axum::routing::put;
 use tokio_util::io::ReaderStream;
 
 use crate::files::domain::FilesError;
 use crate::files::infrastructure::http::error::ApiError;
 use crate::files::infrastructure::storage::{DownloadParams, LocalFileStorage, UploadParams, local_disposition};
+use crate::shared_http::description::Bytes;
 use crate::shared_http::problem::{PathParam, QueryParams};
+use utoipa_axum::router::OpenApiRouter;
+use utoipa_axum::routes;
 
-pub fn uploads_router(storage: LocalFileStorage) -> Router {
-    Router::new()
-        .route("/{key}", put(store_upload).get(serve_download))
+pub fn uploads_router(storage: LocalFileStorage) -> OpenApiRouter {
+    OpenApiRouter::new()
+        .routes(routes!(store_upload, serve_download))
         .with_state(storage)
 }
 
+#[utoipa::path(
+    put,
+    path = "/{key}",
+    tag = "Uploads",
+    summary = "Send the bytes of a file by a signed link",
+    params(("key" = String, Path), UploadParams),
+    request_body(content = Bytes, content_type = "application/octet-stream"),
+    security(()),
+    responses((status = 200, description = "The bytes are stored.")),
+)]
 async fn store_upload(
     State(storage): State<LocalFileStorage>,
     PathParam(key): PathParam<String>,
@@ -37,6 +48,15 @@ async fn store_upload(
     Ok(StatusCode::OK)
 }
 
+#[utoipa::path(
+    get,
+    path = "/{key}",
+    tag = "Uploads",
+    summary = "Download a file by a signed link",
+    params(("key" = String, Path), DownloadParams),
+    security(()),
+    responses((status = 200, description = "The bytes of the file.", body = Bytes, content_type = "application/octet-stream")),
+)]
 async fn serve_download(
     State(storage): State<LocalFileStorage>,
     PathParam(key): PathParam<String>,

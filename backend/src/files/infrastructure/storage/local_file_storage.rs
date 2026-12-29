@@ -4,6 +4,7 @@
 
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
+use utoipa::IntoParams;
 
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -29,7 +30,8 @@ pub struct LocalFileStorage {
 }
 
 /// The parameters of an upload link, signed together with the key.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
 pub struct UploadParams {
     pub expires: i64,
     pub size: u64,
@@ -39,7 +41,8 @@ pub struct UploadParams {
 }
 
 /// The parameters of a download link, signed together with the key.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
 pub struct DownloadParams {
     pub expires: i64,
     pub name: String,

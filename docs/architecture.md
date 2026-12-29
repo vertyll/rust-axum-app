@@ -78,8 +78,17 @@ to `identity` is one associated type in `IdentityPorts`.
 ## Routes
 
 The routes are declared in each module's `infrastructure/http/routes`, and `bootstrap::router` nests each module's
-router under its path and decides which sit behind the auth guard. There is no OpenAPI description; the routes and
-their extractors are the reference.
+router under its path and decides which sit behind the auth guard.
+
+The API is described by OpenAPI from the `#[utoipa::path]` on each handler. A route is added with `routes!`, which takes
+its path from there, so none is left out of the description; the application does not serve it. The test
+`every_route_is_described` writes the description to `target/openapi/openapi.json`, and CI lints it with Spectral by
+the rules in `config/spectral/ruleset.yaml`, most of which follow the Zalando guidelines. By hand, after the tests, in
+`backend`:
+
+```bash
+npx --yes @stoplight/spectral-cli@6.17.1 lint target/openapi/openapi.json --ruleset config/spectral/ruleset.yaml --fail-severity warn
+```
 
 A handler states what it needs through its extractor: `Auth` for a signed-in caller, `Permitted<P>` for a caller whose
 roles grant the permission `P`. Each module declares the permissions it checks: [Authorization](authorization.md).

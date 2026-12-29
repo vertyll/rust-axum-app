@@ -3,6 +3,7 @@
 //! compile time; nothing imports this module.
 
 pub mod config;
+mod description;
 
 use std::sync::Arc;
 use std::time::Duration as StdDuration;
@@ -12,7 +13,6 @@ use axum::Json;
 use axum::Router;
 use axum::http::Request;
 use axum::middleware::{from_fn, from_fn_with_state};
-use axum::routing::get;
 use fred::prelude::{ClientLike, Config as RedisConfig, PerformanceConfig, Pool as RedisPool, ReconnectPolicy};
 use jiff::{SignedDuration, Timestamp};
 use secrecy::ExposeSecret;
@@ -23,10 +23,13 @@ use tower_sessions::cookie::SameSite;
 use tower_sessions::cookie::time::Duration;
 use tower_sessions::{Expiry, SessionManagerLayer};
 use tracing::Instrument;
+use utoipa_axum::router::OpenApiRouter;
+use utoipa_axum::routes;
 use uuid::Uuid;
 
-use crate::files::application::FilesService;
 use crate::files::application::permissions::CATALOGUE as FILES_CATALOGUE;
+use crate::files::application::{FileStorage, FilesService};
+use crate::files::domain::FileRepository;
 use crate::files::infrastructure::http as files_http;
 use crate::files::infrastructure::persistence::ToastyFileRepository;
 use crate::files::infrastructure::storage::{LocalFileStorage, S3FileStorage, S3Settings, Storages};
@@ -42,7 +45,7 @@ use crate::identity::infrastructure::persistence::{
     ToastyPermissionRegistry, ToastyRoleRepository, ToastyUserRepository,
 };
 use crate::identity::infrastructure::session_store::RedisSessionStore;
-use crate::keycloak_account::application::KeycloakAccountService;
+use crate::keycloak_account::application::{AccountApi, KeycloakAccountService};
 use crate::keycloak_account::infrastructure::http as keycloak_account_http;
 use crate::keycloak_account::infrastructure::keycloak::HttpAccountApi;
 use crate::shared_http::pagination::Paging;
@@ -50,6 +53,7 @@ use crate::shared_http::{flow_id, problem, timeout};
 use crate::shared_kernel::messages::Messages;
 use crate::translations::application::TranslationsService;
 use crate::translations::application::permissions::CATALOGUE as TRANSLATIONS_CATALOGUE;
+use crate::translations::domain::TranslationRepository;
 use crate::translations::infrastructure::defaults;
 use crate::translations::infrastructure::http as translations_http;
 use crate::translations::infrastructure::persistence::ToastyTranslationRepository;
@@ -79,8 +83,8 @@ macro_rules! front_end {
     ($area:literal) => {
         Messages {
             owner: concat!("front-end ", $area),
-            pl: include_str!(concat!("../../translations/", $area, "/pl.json")),
-            en: include_str!(concat!("../../translations/", $area, "/en.json")),
+            pl: include_str!(concat!("../../i18n/", $area, "/pl.json")),
+            en: include_str!(concat!("../../i18n/", $area, "/en.json")),
         }
     };
 }
@@ -108,13 +112,20 @@ pub type AppFilesService = FilesService<ToastyFileRepository, Storages>;
 
 pub type AppTranslationsService = TranslationsService<ToastyTranslationRepository>;
 
-pub struct Services {
-    pub identity: Arc<AppIdentityService>,
-    pub keycloak_account: Arc<AppKeycloakAccountService>,
-    pub files: Arc<AppFilesService>,
+/// The services of every module, on the production adapters unless a test names others.
+pub struct Services<
+    P: IdentityPorts = ProductionPorts,
+    A: AccountApi = HttpAccountApi,
+    R = ToastyFileRepository,
+    S = Storages,
+    T = ToastyTranslationRepository,
+> {
+    pub identity: Arc<IdentityService<P>>,
+    pub keycloak_account: Arc<KeycloakAccountService<A>>,
+    pub files: Arc<FilesService<R, S>>,
     /// The local disk, which also serves its signed links under `/uploads`.
     pub local_files: LocalFileStorage,
-    pub translations: Arc<AppTranslationsService>,
+    pub translations: Arc<TranslationsService<T>>,
 }
 
 pub fn build_services(db: &toasty::Db, config: &AppConfig, redis: RedisPool) -> anyhow::Result<Services> {
@@ -202,14 +213,9 @@ pub async fn redis(config: &AppConfig) -> anyhow::Result<RedisPool> {
     Ok(pool)
 }
 
-/// Assembles the HTTP router. The composition root decides which routers
-/// sit behind the auth guard; the modules only provide their routes.
+/// Assembles the HTTP router: the routes of the modules, behind what every request passes through.
 pub fn router(services: &Services, config: &AppConfig, redis: RedisPool) -> Router {
     let csrf_cookie = identity_http::CsrfCookie::new(config.sessions.cookie_secure);
-    let auth_layer = from_fn_with_state(
-        identity_http::Authentication::new(services.identity.clone(), csrf_cookie),
-        identity_http::authenticate::<ProductionPorts>,
-    );
 
     let sign_in = identity_http::SignInSettings {
         keycloak: keycloak_settings(config),
@@ -217,6 +223,7 @@ pub fn router(services: &Services, config: &AppConfig, redis: RedisPool) -> Rout
         csrf_cookie,
     };
 
+    let paging = Paging::new(config.paging.cursor_key, &config.paging.public_url);
     let sessions = SessionManagerLayer::new(RedisSessionStore::new(redis, &config.sessions.redis_key_prefix))
         .with_name(config.sessions.cookie_name())
         .with_http_only(true)
@@ -227,41 +234,7 @@ pub fn router(services: &Services, config: &AppConfig, redis: RedisPool) -> Rout
             config.sessions.inactivity_timeout_seconds,
         )));
 
-    // The account on Keycloak shares `/users/me` with the account mirrored here.
-    let users_routes = identity_http::users_router(services.identity.clone())
-        .merge(keycloak_account_http::account_router(services.keycloak_account.clone()))
-        .layer(auth_layer.clone());
-
-    let files_routes = files_http::files_router(services.files.clone()).layer(auth_layer.clone());
-
-    let uploads_routes = files_http::uploads_router(services.local_files.clone());
-
-    let translations_admin_routes =
-        translations_http::translations_admin_router(services.translations.clone()).layer(auth_layer.clone());
-
-    let roles_routes = identity_http::roles_router(services.identity.clone()).layer(auth_layer);
-
-    // Every route but the local disk's, whose transfers last as long as the file takes.
-    let api_routes = Router::new()
-        .nest("/auth", identity_http::auth_router(services.identity.clone(), sign_in))
-        .nest("/users", users_routes)
-        .nest("/files", files_routes)
-        .nest(
-            "/translations",
-            translations_http::translations_public_router(services.translations.clone()),
-        )
-        .nest("/admin/translations", translations_admin_routes)
-        .nest("/admin", roles_routes)
-        .route("/health", get(health))
-        .layer(Extension(Paging::new(
-            config.paging.cursor_key,
-            &config.paging.public_url,
-        )))
-        .layer(from_fn_with_state(REQUEST_TIMEOUT, timeout::within));
-
-    Router::new()
-        .merge(api_routes)
-        .nest("/uploads", uploads_routes)
+    Router::from(routes(services, sign_in, paging))
         .fallback(problem::not_found)
         .layer(sessions)
         .layer(CatchPanicLayer::custom(problem::panicked))
@@ -278,6 +251,57 @@ pub fn router(services: &Services, config: &AppConfig, redis: RedisPool) -> Rout
             }),
         )
         .layer(from_fn(flow_id::follow))
+}
+
+/// The routes of every module and their description. The composition root decides which of them sit behind the auth
+/// guard; the modules only provide them.
+fn routes<P, A, R, S, T>(
+    services: &Services<P, A, R, S, T>,
+    sign_in: identity_http::SignInSettings,
+    paging: Paging,
+) -> OpenApiRouter
+where
+    P: IdentityPorts,
+    A: AccountApi,
+    R: FileRepository,
+    S: FileStorage,
+    T: TranslationRepository,
+{
+    let auth_layer = from_fn_with_state(
+        identity_http::Authentication::new(services.identity.clone(), sign_in.csrf_cookie),
+        identity_http::authenticate::<P>,
+    );
+
+    // The account on Keycloak shares `/users/me` with the account mirrored here.
+    let users_routes = identity_http::users_router(services.identity.clone())
+        .merge(keycloak_account_http::account_router(services.keycloak_account.clone()))
+        .layer(auth_layer.clone());
+
+    let files_routes = files_http::files_router(services.files.clone()).layer(auth_layer.clone());
+
+    let uploads_routes = files_http::uploads_router(services.local_files.clone());
+
+    let translations_admin_routes =
+        translations_http::translations_admin_router(services.translations.clone()).layer(auth_layer.clone());
+
+    let roles_routes = identity_http::roles_router(services.identity.clone()).layer(auth_layer);
+
+    // Every route but the local disk's, whose transfers last as long as the file takes.
+    let api_routes = OpenApiRouter::new()
+        .nest("/auth", identity_http::auth_router(services.identity.clone(), sign_in))
+        .nest("/users", users_routes)
+        .nest("/files", files_routes)
+        .nest(
+            "/translations",
+            translations_http::translations_public_router(services.translations.clone()),
+        )
+        .nest("/admin/translations", translations_admin_routes)
+        .nest("/admin", roles_routes)
+        .routes(routes!(health))
+        .layer(Extension(paging))
+        .layer(from_fn_with_state(REQUEST_TIMEOUT, timeout::within));
+
+    description::describe(api_routes.nest("/uploads", uploads_routes))
 }
 
 /// How long an allowed upload may stay pending before it counts as abandoned.
@@ -323,19 +347,84 @@ fn keycloak_settings(config: &AppConfig) -> KeycloakSettings {
     }
 }
 
+#[utoipa::path(
+    get,
+    path = "/health",
+    tag = "Health",
+    summary = "Get whether the application runs",
+    security(()),
+    responses((status = 200, description = "It runs.", body = HashMap<String, String>)),
+)]
 async fn health() -> Json<serde_json::Value> {
     Json(serde_json::json!({ "status": "UP" }))
 }
 
 #[cfg(test)]
 mod tests {
-    use std::collections::BTreeSet;
+    use std::collections::{BTreeMap, BTreeSet};
+    use std::fs;
+    use std::path::Path;
+    use std::sync::Arc;
 
     use jiff::Timestamp;
+    use secrecy::SecretString;
 
-    use super::{CATALOGUES, MESSAGES};
+    use super::{CATALOGUES, MESSAGES, Services, routes};
+    use crate::files::application::testing::files_harness;
+    use crate::files::infrastructure::storage::LocalFileStorage;
+    use crate::identity::application::testing::Harness as IdentityHarness;
+    use crate::identity::infrastructure::http::{CsrfCookie, SignInSettings};
+    use crate::identity::infrastructure::keycloak::KeycloakSettings;
+    use crate::keycloak_account::application::KeycloakAccountService;
+    use crate::keycloak_account::application::testing::FakeAccountApi;
+    use crate::shared_http::pagination::{CursorKey, Paging};
+    use crate::translations::application::TranslationsService;
+    use crate::translations::application::testing::InMemoryTranslations;
     use crate::translations::domain::{Language, Translation, TranslationStatus, icu};
     use crate::translations::infrastructure::defaults::shipped;
+
+    /// Describes the API from its routes, and leaves the description where the linter of CI reads it.
+    #[tokio::test]
+    async fn every_route_is_described() {
+        let services = Services {
+            identity: Arc::new(IdentityHarness::new().await.service),
+            keycloak_account: Arc::new(KeycloakAccountService::new(FakeAccountApi::default())),
+            files: Arc::new(files_harness().0),
+            local_files: LocalFileStorage::new("uploads", "http://localhost", SecretString::from("key")),
+            translations: Arc::new(TranslationsService::new(
+                InMemoryTranslations::default(),
+                BTreeMap::new(),
+            )),
+        };
+        let sign_in = SignInSettings {
+            keycloak: KeycloakSettings {
+                realm_url: String::new(),
+                client_id: String::new(),
+                client_secret: SecretString::from(""),
+                audience: String::new(),
+                callback_url: String::new(),
+            },
+            post_login_url: String::new(),
+            csrf_cookie: CsrfCookie::new(true),
+        };
+        let paging = Paging::new(CursorKey::new([0; 32]), "");
+
+        let description = routes(&services, sign_in, paging).into_openapi();
+
+        for path in [
+            "/auth/session",
+            "/users/me",
+            "/users/me/language",
+            "/files/{id}",
+            "/admin/roles",
+            "/uploads/{key}",
+        ] {
+            assert!(description.paths.paths.contains_key(path), "{path} is not described");
+        }
+        let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/openapi");
+        fs::create_dir_all(&directory).unwrap();
+        fs::write(directory.join("openapi.json"), description.to_pretty_json().unwrap()).unwrap();
+    }
 
     #[test]
     fn a_message_shipped_in_both_languages_uses_the_same_placeholders_in_each() {

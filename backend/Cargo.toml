@@ -80,6 +80,8 @@ url = "2"
 uuid = { version = "1", features = ["v4", "fast-rng"] }
 validator = { version = "0.21", features = ["derive"] }
 secrecy = "0.10"
+utoipa = { version = "6", features = ["axum_extras", "jiff_0_2"] }
+utoipa-axum = "0.3.0"
 
 [dev-dependencies]
 serde_urlencoded = "0.7"

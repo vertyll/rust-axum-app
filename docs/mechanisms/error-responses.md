@@ -15,7 +15,7 @@ Every refusal is an RFC 9457 problem document (`application/problem+json`, built
 
 The client translates: it loads the catalog from `GET /translations/{language}` and formats `code` with `args` as
 an ICU MessageFormat message, in its reader's language. A new error is therefore a new key in its module's
-`messages/en.json` and `pl.json`, never a sentence in the code. Each module maps its domain errors to keys
+`i18n/en.json` and `pl.json`, never a sentence in the code. Each module maps its domain errors to keys
 in `infrastructure/http/error.rs`.
 
 Two refusals come from the router rather than a module. A request to the API that takes longer than 25 seconds is

@@ -1,16 +1,17 @@
 use serde::Deserialize;
+use utoipa::ToSchema;
 use validator::Validate;
 
 use crate::translations::domain::TranslationStatus;
 
-#[derive(Debug, Deserialize, Validate)]
+#[derive(Debug, Deserialize, Validate, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct TranslationRequest {
     #[validate(length(max = 2000, message = "translations.validators.message.length"))]
     pub text: String,
 }
 
-#[derive(Debug, Clone, Copy, Deserialize)]
+#[derive(Debug, Clone, Copy, Deserialize, ToSchema)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum StatusFilter {
     Missing,

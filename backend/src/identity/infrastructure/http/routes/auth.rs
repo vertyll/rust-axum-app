@@ -3,12 +3,14 @@
 //! session, `/session` answers who is signed in, `/logout` ends it.
 
 use std::sync::Arc;
+use utoipa::IntoParams;
+use utoipa_axum::router::OpenApiRouter;
+use utoipa_axum::routes;
 
+use axum::Json;
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, Method, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
-use axum::routing::{get, post};
-use axum::{Json, Router};
 use serde::Deserialize;
 use tower_cookies::Cookies;
 use tower_sessions::Session;
@@ -49,19 +51,20 @@ impl<P: IdentityPorts> Clone for AuthState<P> {
     }
 }
 
-pub fn auth_router<P: IdentityPorts>(identity: Arc<IdentityService<P>>, settings: SignInSettings) -> Router {
-    Router::new()
-        .route("/authorize", get(authorize::<P>))
-        .route("/callback", get(callback::<P>))
-        .route("/session", get(current_session))
-        .route("/logout", post(logout::<P>))
+pub fn auth_router<P: IdentityPorts>(identity: Arc<IdentityService<P>>, settings: SignInSettings) -> OpenApiRouter {
+    OpenApiRouter::new()
+        .routes(routes!(authorize))
+        .routes(routes!(callback))
+        .routes(routes!(current_session))
+        .routes(routes!(logout))
         .with_state(AuthState {
             identity,
             settings: Arc::new(settings),
         })
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
 struct AuthorizeQuery {
     kc_action: Option<String>,
     #[serde(default)]
@@ -72,6 +75,15 @@ struct AuthorizeQuery {
     return_to: Option<String>,
 }
 
+#[utoipa::path(
+    get,
+    path = "/authorize",
+    tag = "Session",
+    summary = "Send the browser to sign in at Keycloak",
+    params(AuthorizeQuery),
+    security(()),
+    responses((status = 303, description = "The page of Keycloak to go to.")),
+)]
 async fn authorize<P: IdentityPorts>(
     State(state): State<AuthState<P>>,
     session: Session,
@@ -112,13 +124,23 @@ async fn authorize<P: IdentityPorts>(
     Ok(Redirect::to(&with_query(&keycloak.endpoint("auth"), &params)))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
 struct CallbackQuery {
     code: Option<String>,
     state: Option<String>,
     error: Option<String>,
 }
 
+#[utoipa::path(
+    get,
+    path = "/callback",
+    tag = "Session",
+    summary = "Finish the sign-in that Keycloak returns from",
+    params(CallbackQuery),
+    security(()),
+    responses((status = 303, description = "The page of the application to go to.")),
+)]
 async fn callback<P: IdentityPorts>(
     State(state): State<AuthState<P>>,
     session: Session,
@@ -159,6 +181,14 @@ async fn callback<P: IdentityPorts>(
     }
 }
 
+#[utoipa::path(
+    get,
+    path = "/session",
+    tag = "Session",
+    summary = "Get the signed-in person",
+    security(()),
+    responses((status = 200, description = "The signed-in person.", body = SessionResponse), (status = 204, description = "Nobody is signed in.")),
+)]
 async fn current_session(session: Session) -> Result<Response, ApiError> {
     Ok(match signed_in(&session).await? {
         Some(signed_in) => Json(SessionResponse::from(&signed_in)).into_response(),
@@ -166,6 +196,14 @@ async fn current_session(session: Session) -> Result<Response, ApiError> {
     })
 }
 
+#[utoipa::path(
+    post,
+    path = "/logout",
+    tag = "Session",
+    summary = "Sign out",
+    security(()),
+    responses((status = 204, description = "The session is over.")),
+)]
 async fn logout<P: IdentityPorts>(
     State(state): State<AuthState<P>>,
     method: Method,

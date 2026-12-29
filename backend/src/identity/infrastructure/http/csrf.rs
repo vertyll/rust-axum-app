@@ -187,7 +187,7 @@ mod tests {
                     authenticate::<TestPorts>,
                 ));
             Router::new()
-                .nest("/auth", auth_router(identity, settings))
+                .nest("/auth", auth_router(identity, settings).into())
                 .merge(protected)
                 .layer(SessionManagerLayer::new(MemoryStore::default()).with_name(SESSION))
         }

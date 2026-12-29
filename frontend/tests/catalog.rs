@@ -1,5 +1,5 @@
-//! The catalog is the front-end's texts (`backend/translations/<area>`) and
-//! the messages each back-end module ships (`backend/src/<module>/messages`).
+//! The catalog is the front-end's texts (`backend/i18n/<area>`) and
+//! the messages each back-end module ships (`backend/src/<module>/i18n`).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -48,11 +48,11 @@ fn shipped(root: &Path) -> BTreeSet<String> {
 /// that ships one.
 fn catalog(root: &Path, file: &str) -> BTreeMap<String, String> {
     let backend = root.join("../backend");
-    let mut folders = subfolders(&backend.join("translations"));
+    let mut folders = subfolders(&backend.join("i18n"));
     folders.extend(
         subfolders(&backend.join("src"))
             .into_iter()
-            .map(|module| module.join("messages"))
+            .map(|module| module.join("i18n"))
             .filter(|messages| messages.is_dir()),
     );
     folders
