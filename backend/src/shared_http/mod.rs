@@ -4,12 +4,12 @@
 pub(crate) mod description;
 pub mod flow_id;
 pub mod pagination;
+pub mod problem;
+pub mod public_url;
+pub mod timeout;
 
 pub const MESSAGES: crate::shared_kernel::messages::Messages = crate::shared_kernel::messages::Messages {
     owner: "shared_http",
     pl: include_str!("i18n/pl.json"),
     en: include_str!("i18n/en.json"),
 };
-pub mod problem;
-pub mod public_url;
-pub mod timeout;

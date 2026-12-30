@@ -165,7 +165,7 @@ mod tests {
     }
 
     #[test]
-    fn email_is_normalised_and_checked() {
+    fn email_is_normalized_and_checked() {
         assert_eq!(Email::parse(" Ada@Example.COM ").unwrap().as_str(), "ada@example.com");
         assert!(Email::parse("no-at-sign").is_err());
         assert!(Email::parse("ada@localhost").is_err());

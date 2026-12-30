@@ -3,9 +3,6 @@
 //! session, `/session` answers who is signed in, `/logout` ends it.
 
 use std::sync::Arc;
-use utoipa::IntoParams;
-use utoipa_axum::router::OpenApiRouter;
-use utoipa_axum::routes;
 
 use axum::Json;
 use axum::extract::{Query, State};
@@ -14,6 +11,9 @@ use axum::response::{IntoResponse, Redirect, Response};
 use serde::Deserialize;
 use tower_cookies::Cookies;
 use tower_sessions::Session;
+use utoipa::IntoParams;
+use utoipa_axum::router::OpenApiRouter;
+use utoipa_axum::routes;
 
 use super::SignInSettings;
 use crate::identity::application::ports::IdentityPorts;

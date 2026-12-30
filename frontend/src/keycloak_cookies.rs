@@ -12,7 +12,7 @@ use crate::config::AppConfig;
 
 /// A choice the reader shares with Keycloak's pages, kept in a cookie both
 /// read and write: a shared record rather than a message, so the two agree
-/// however the reader moves between them, through a sign-in, a cancelled
+/// however the reader moves between them, through a sign-in, a canceled
 /// account action, the browser's history or another tab. Keycloak's scripts
 /// read it, so it is not `HttpOnly`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

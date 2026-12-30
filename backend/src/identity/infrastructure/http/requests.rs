@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
-use utoipa::ToSchema;
 
 use serde::Deserialize;
+use utoipa::ToSchema;
 use validator::Validate;
 
 use crate::identity::application::{NewRole, RoleChanges};

@@ -1,8 +1,5 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
-use utoipa::{IntoParams, ToSchema};
-use utoipa_axum::router::OpenApiRouter;
-use utoipa_axum::routes;
 
 use axum::Json;
 use axum::extract::{Multipart, State};
@@ -12,6 +9,9 @@ use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
+use utoipa::{IntoParams, ToSchema};
+use utoipa_axum::router::OpenApiRouter;
+use utoipa_axum::routes;
 use validator::Validate;
 
 use super::error::ApiError;
@@ -230,10 +230,10 @@ async fn reset<R: TranslationRepository>(
 
 #[cfg(test)]
 mod tests {
-    use axum::Router;
     use std::collections::BTreeMap;
     use std::sync::Arc;
 
+    use axum::Router;
     use axum::body::Body;
     use axum::http::{Request, StatusCode, header};
     use axum::response::Response;

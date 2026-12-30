@@ -314,7 +314,7 @@ const ABANDONED_AFTER: SignedDuration = SignedDuration::from_hours(6);
 /// How often abandoned uploads are looked for.
 const SWEEP_EVERY: std::time::Duration = std::time::Duration::from_mins(15);
 
-/// Removes abandoned uploads every `SWEEP_EVERY` until `shutdown` is cancelled.
+/// Removes abandoned uploads every `SWEEP_EVERY` until `shutdown` is canceled.
 pub async fn sweep_abandoned_uploads(files: Arc<AppFilesService>, shutdown: CancellationToken) {
     let mut ticks = tokio::time::interval(SWEEP_EVERY);
     loop {

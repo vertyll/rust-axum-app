@@ -4,7 +4,6 @@
 use std::any::Any;
 use std::borrow::Cow;
 use std::collections::BTreeMap;
-use utoipa::ToSchema;
 
 use axum::extract::FromRequest;
 use axum::extract::FromRequestParts;
@@ -13,6 +12,7 @@ use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use serde::Serialize;
 use serde_json::{Map, Value};
+use utoipa::ToSchema;
 use validator::ValidationErrors;
 
 pub const PROBLEM_JSON: &str = "application/problem+json";

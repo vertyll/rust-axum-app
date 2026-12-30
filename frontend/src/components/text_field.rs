@@ -6,7 +6,7 @@ use crate::components::feedback::field_errors;
 use crate::components::field::{field, field_label};
 use crate::components::input::input;
 
-/// A labelled text input, with the messages a refused form gives it. `attrs`
+/// A labeled text input, with the messages a refused form gives it. `attrs`
 /// go on the `<input>`, such as `required` or `maxlength`.
 #[component]
 pub async fn text_field(

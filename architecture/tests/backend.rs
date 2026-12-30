@@ -80,7 +80,7 @@ fn the_domain_knows_neither_the_application_nor_any_adapter() {
         .to("*::infrastructure::**")
         .to("shared_http::**")
         .to("bootstrap::**")
-        .because("dependencies point inwards: the domain is the centre of the hexagon")]);
+        .because("dependencies point inwards: the domain is the center of the hexagon")]);
 }
 
 #[test]

@@ -4,7 +4,6 @@
 
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
-use utoipa::IntoParams;
 
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -15,6 +14,7 @@ use secrecy::{ExposeSecret, SecretString};
 use serde::Deserialize;
 use sha2::Sha256;
 use tokio::io::AsyncWriteExt;
+use utoipa::IntoParams;
 
 use super::{DOWNLOAD_LINK_TTL, UPLOAD_LINK_TTL, attachment, is_object_key};
 use crate::files::application::{ObjectDownload, ObjectUpload, SignedLink};

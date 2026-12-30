@@ -7,14 +7,14 @@ use axum::extract::State;
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use tokio_util::io::ReaderStream;
+use utoipa_axum::router::OpenApiRouter;
+use utoipa_axum::routes;
 
 use crate::files::domain::FilesError;
 use crate::files::infrastructure::http::error::ApiError;
 use crate::files::infrastructure::storage::{DownloadParams, LocalFileStorage, UploadParams, local_disposition};
 use crate::shared_http::description::Bytes;
 use crate::shared_http::problem::{PathParam, QueryParams};
-use utoipa_axum::router::OpenApiRouter;
-use utoipa_axum::routes;
 
 pub fn uploads_router(storage: LocalFileStorage) -> OpenApiRouter {
     OpenApiRouter::new()

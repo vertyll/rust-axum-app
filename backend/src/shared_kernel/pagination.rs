@@ -182,8 +182,9 @@ impl<K: Clone> PageRequest<K> {
     }
 }
 
-/// One page of a list, how many items the whole holds if that was asked for, and where the pages
-/// around it start: none before the first page and none after the last.
+/// One page of a list, how many items the whole holds if that was asked for,
+/// and where the pages around it start: none before the first page and none
+/// after the last.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PageResult<T, K> {
     pub items: Vec<T>,

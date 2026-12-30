@@ -118,7 +118,7 @@ theme and no menu. The theme the reader last chose, in the front-end or in that 
 `theme.js` writes it on a choice in its menu, and each reads it on every page. It lives under the domain Keycloak shares
 with the front-end, the parent of Keycloak's host (on localhost, every port), for a year, and is not `HttpOnly`, as
 Keycloak's script reads it. Being a shared record rather than a message, it keeps the two in step however the reader
-moves between them: through a sign-in, a cancelled account action, whose redirect drops the `ui_theme` the front-end
+moves between them: through a sign-in, a canceled account action, whose redirect drops the `ui_theme` the front-end
 also sends, the browser's history or another tab.
 
 The language goes both ways too. The language the reader last chose, in the front-end or in Keycloak's own menu, is kept

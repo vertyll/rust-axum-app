@@ -2,6 +2,8 @@ use std::sync::Arc;
 
 use axum::Json;
 use axum::extract::State;
+use utoipa_axum::router::OpenApiRouter;
+use utoipa_axum::routes;
 
 use super::Identity;
 use crate::identity::application::permissions::UsersView;
@@ -13,8 +15,6 @@ use crate::identity::infrastructure::http::extract::{Auth, Permitted};
 use crate::identity::infrastructure::http::responses::{GrantsResponse, UserResponse};
 use crate::shared_http::pagination::{PageQuery, PageResponse, PagedList};
 use crate::shared_http::problem::PathParam;
-use utoipa_axum::router::OpenApiRouter;
-use utoipa_axum::routes;
 
 pub fn users_router<P: IdentityPorts>(identity: Arc<IdentityService<P>>) -> OpenApiRouter {
     OpenApiRouter::new()

@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
-use utoipa::ToSchema;
 
 use jiff::Timestamp;
 use serde::Serialize;
+use utoipa::ToSchema;
 
 use super::FileResponse;
 use crate::files::application::SignedLink;
