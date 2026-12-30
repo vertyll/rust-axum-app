@@ -78,7 +78,7 @@ fn keys_used_in(dir: &Path) -> Vec<String> {
     let mut keys = Vec::new();
     for path in rust_files(dir) {
         let source = fs::read_to_string(&path).expect("a source file is readable");
-        let code = source.split("#[cfg(test)]").next().unwrap_or_default();
+        let code = source.split("\n#[cfg(test)]\nmod tests").next().unwrap_or_default();
         keys.extend(
             code.split('"')
                 .skip(1)
