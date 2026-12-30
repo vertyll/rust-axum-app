@@ -125,8 +125,9 @@ pages one can go to:
 ```
 
 `total`, how many entries the whole list has, is there only for a request with `Prefer: return=total-count` (RFC
-7240), as counting reads the whole list; the front end asks for it, and the answer names `Prefer` in `Vary`, so no
-cache gives one for the other. `prev` is left out on the first page and `next` on the last. The addresses begin with
+7240), as counting reads the whole list; the front end asks for it. The answer with it says
+`Preference-Applied: return=total-count`, and every answer names `Prefer` in `Vary`, so no cache gives one for the
+other. `prev` is left out on the first page and `next` on the last. The addresses begin with
 `API_PUBLIC_URL` and keep the filters. A page starts from the cursor in them, which names an entry, rather than from a
 number of entries to skip, so nothing repeats and nothing is left out while others change the list. The cursor is
 encrypted with `CURSOR_KEY` and bound to the path and the filters: with others it is a `400`. `PagedList` in

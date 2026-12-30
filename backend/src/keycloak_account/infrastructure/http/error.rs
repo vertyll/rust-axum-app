@@ -1,11 +1,17 @@
 //! Error presentation of the Keycloak account adapter: the single place
 //! mapping `KeycloakAccountError` and validation failures to problem documents.
 
-use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 
 use crate::keycloak_account::domain::KeycloakAccountError;
-use crate::shared_http::problem::Problem;
+use crate::shared_http::problem::{Problem, problem_kinds};
+
+problem_kinds! {
+    /// The refusals of the Keycloak account module.
+    pub enum AccountProblem {
+        Unavailable => (SERVICE_UNAVAILABLE, "keycloak_account.errors.unavailable"),
+    }
+}
 
 #[derive(Debug)]
 pub enum ApiError {
@@ -31,7 +37,7 @@ impl IntoResponse for ApiError {
             ApiError::Validation(errors) => Problem::validation(&errors),
             ApiError::Account(KeycloakAccountError::Unavailable(detail)) => {
                 tracing::error!("Keycloak's account API is unavailable: {detail}");
-                Problem::new(StatusCode::SERVICE_UNAVAILABLE, "keycloak_account.errors.unavailable")
+                Problem::new(AccountProblem::Unavailable)
             }
         }
         .into_response()

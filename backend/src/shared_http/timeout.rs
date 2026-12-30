@@ -8,7 +8,7 @@ use axum::http::StatusCode;
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 
-use super::problem::{Problem, TIMEOUT};
+use super::problem::{Problem, StatusProblem};
 
 /// Middleware, for `from_fn_with_state` with the limit as its state: a
 /// request that takes longer is answered `503` with `errors.timeout`, and its
@@ -19,7 +19,7 @@ pub async fn within(State(limit): State<Duration>, request: Request, next: Next)
         .await
         .unwrap_or_else(|_| {
             tracing::warn!(path, limit = ?limit, "request timed out");
-            Problem::new(StatusCode::SERVICE_UNAVAILABLE, TIMEOUT).into_response()
+            Problem::of_status(StatusCode::SERVICE_UNAVAILABLE, StatusProblem::Timeout).into_response()
         })
 }
 

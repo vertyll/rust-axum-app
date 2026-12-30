@@ -17,22 +17,80 @@ use validator::ValidationErrors;
 
 pub const PROBLEM_JSON: &str = "application/problem+json";
 
-pub const VALIDATION_FAILED: &str = "errors.validation";
-pub const BAD_REQUEST: &str = "errors.bad_request";
-pub const NOT_FOUND: &str = "errors.not_found";
-pub const INTERNAL: &str = "errors.internal";
-pub const TIMEOUT: &str = "errors.timeout";
-pub const AUTHENTICATION_REQUIRED: &str = "auth.errors.authentication_required";
-pub const PERMISSION_DENIED: &str = "auth.errors.permission_denied";
-/// The codes that say no more than the status they come with.
-const CODES_OF_STATUSES: [&str; 6] = [
-    BAD_REQUEST,
-    NOT_FOUND,
-    INTERNAL,
-    TIMEOUT,
-    AUTHENTICATION_REQUIRED,
-    PERMISSION_DENIED,
-];
+/// A kind of refusal. Each module lists its own with [`problem_kinds!`].
+pub trait ProblemKind: Copy {
+    fn status(self) -> StatusCode;
+
+    /// The key of its text in the translation catalogue.
+    fn code(self) -> &'static str;
+}
+
+/// Declares an enum of refusals, each with its status and its code, and the
+/// test that `docs/problems.md` describes every one of them.
+macro_rules! problem_kinds {
+    ($(#[$doc:meta])* $visibility:vis enum $name:ident { $($kind:ident => ($status:ident, $code:literal),)+ }) => {
+        $(#[$doc])*
+        #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+        $visibility enum $name {
+            $($kind,)+
+        }
+
+        impl $crate::shared_http::problem::ProblemKind for $name {
+            fn status(self) -> axum::http::StatusCode {
+                match self {
+                    $(Self::$kind => axum::http::StatusCode::$status,)+
+                }
+            }
+
+            fn code(self) -> &'static str {
+                match self {
+                    $(Self::$kind => $code,)+
+                }
+            }
+        }
+
+        #[cfg(test)]
+        mod descriptions {
+            #[test]
+            fn every_kind_of_problem_is_described() {
+                $crate::shared_http::problem::assert_described(&[$(super::$name::$kind),+]);
+            }
+        }
+    };
+}
+pub(crate) use problem_kinds;
+
+problem_kinds! {
+    /// The refusals that belong to no one module.
+    pub enum CommonProblem {
+        ValidationFailed => (BAD_REQUEST, "errors.validation"),
+    }
+}
+
+/// A refusal that says no more than the status it comes with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StatusProblem {
+    BadRequest,
+    NotFound,
+    Internal,
+    Timeout,
+    AuthenticationRequired,
+    PermissionDenied,
+}
+
+impl StatusProblem {
+    fn code(self) -> &'static str {
+        match self {
+            Self::BadRequest => "errors.bad_request",
+            Self::NotFound => "errors.not_found",
+            Self::Internal => "errors.internal",
+            Self::Timeout => "errors.timeout",
+            Self::AuthenticationRequired => "auth.errors.authentication_required",
+            Self::PermissionDenied => "auth.errors.permission_denied",
+        }
+    }
+}
+
 const DESCRIPTIONS: &str = "https://github.com/vertyll/rust-axum-app/blob/main/docs/problems.md";
 const INVALID_VALUE: &str = "validation.invalid";
 
@@ -45,7 +103,7 @@ pub struct Problem {
     #[serde(serialize_with = "status_code")]
     #[schema(value_type = u16)]
     status: StatusCode,
-    code: String,
+    code: &'static str,
     #[serde(skip_serializing_if = "Map::is_empty")]
     #[schema(value_type = Object, required = false)]
     args: Map<String, Value>,
@@ -56,20 +114,33 @@ pub struct Problem {
 
 impl Problem {
     /// The type is the address of the problem's description and the title its
-    /// heading, both made from the code; one that says no more than the status
-    /// has the type `about:blank`.
-    pub fn new(status: StatusCode, code: impl Into<String>) -> Self {
-        let code = code.into();
-        let (type_uri, title) = if CODES_OF_STATUSES.contains(&code.as_str()) {
-            (
-                "about:blank".into(),
-                status.canonical_reason().unwrap_or_default().into(),
-            )
-        } else {
-            let title = heading(&code);
-            let anchor = title.to_lowercase().replace(' ', "-");
-            (format!("{DESCRIPTIONS}#{anchor}").into(), title.into())
-        };
+    /// heading, both made from the code.
+    pub fn new(kind: impl ProblemKind) -> Self {
+        let title = heading(kind.code());
+        let anchor = title.to_lowercase().replace(' ', "-");
+        Self::with(
+            kind.status(),
+            kind.code(),
+            format!("{DESCRIPTIONS}#{anchor}").into(),
+            title.into(),
+        )
+    }
+
+    /// A problem that says no more than its status, so its type is
+    /// `about:blank`.
+    #[must_use]
+    pub fn of_status(status: StatusCode, problem: StatusProblem) -> Self {
+        let title = status.canonical_reason().unwrap_or_default();
+        Self::with(status, problem.code(), "about:blank".into(), title.into())
+    }
+
+    /// A failure of ours, whose reason goes to the log only.
+    #[must_use]
+    pub fn internal() -> Self {
+        Self::of_status(StatusCode::INTERNAL_SERVER_ERROR, StatusProblem::Internal)
+    }
+
+    fn with(status: StatusCode, code: &'static str, type_uri: Cow<'static, str>, title: Cow<'static, str>) -> Self {
         Self {
             type_uri,
             title,
@@ -83,7 +154,7 @@ impl Problem {
     /// A `400` naming one rejected field — for rules only the domain can check.
     #[must_use]
     pub fn field(field: &str, key: &str) -> Self {
-        let mut problem = Self::new(StatusCode::BAD_REQUEST, VALIDATION_FAILED);
+        let mut problem = Self::new(CommonProblem::ValidationFailed);
         problem.errors.insert(field.to_string(), vec![key.to_string()]);
         problem
     }
@@ -105,7 +176,7 @@ impl Problem {
     /// field's ICU arguments.
     #[must_use]
     pub fn validation(errors: &ValidationErrors) -> Self {
-        let mut problem = Self::new(StatusCode::BAD_REQUEST, VALIDATION_FAILED);
+        let mut problem = Self::new(CommonProblem::ValidationFailed);
         for (field, field_errors) in errors.field_errors() {
             let keys = field_errors
                 .iter()
@@ -171,7 +242,7 @@ impl From<JsonRejection> for Problem {
             JsonRejection::JsonDataError(_) => StatusCode::BAD_REQUEST,
             other => other.status(),
         };
-        Self::new(status, BAD_REQUEST)
+        Self::of_status(status, StatusProblem::BadRequest)
     }
 }
 
@@ -180,14 +251,14 @@ impl From<JsonRejection> for Problem {
 impl From<PathRejection> for Problem {
     fn from(rejection: PathRejection) -> Self {
         tracing::debug!("rejected path: {rejection}");
-        Self::new(StatusCode::NOT_FOUND, NOT_FOUND)
+        Self::of_status(StatusCode::NOT_FOUND, StatusProblem::NotFound)
     }
 }
 
 impl From<QueryRejection> for Problem {
     fn from(rejection: QueryRejection) -> Self {
         tracing::debug!("rejected query: {rejection}");
-        Self::new(StatusCode::BAD_REQUEST, BAD_REQUEST)
+        Self::of_status(StatusCode::BAD_REQUEST, StatusProblem::BadRequest)
     }
 }
 
@@ -208,7 +279,7 @@ pub struct QueryParams<T>(pub T);
 
 /// Router fallback: an unknown path answers in the same shape as everything else.
 pub async fn not_found() -> Problem {
-    Problem::new(StatusCode::NOT_FOUND, NOT_FOUND)
+    Problem::of_status(StatusCode::NOT_FOUND, StatusProblem::NotFound)
 }
 
 /// The answer to a handler that panicked, for `CatchPanicLayer`: a panic is a
@@ -226,14 +297,26 @@ pub fn panicked(panic: Box<dyn Any + Send + 'static>) -> Response {
         .or_else(|| panic.downcast_ref::<&str>().copied())
         .unwrap_or("no message");
     tracing::error!("a handler panicked: {message}");
-    Problem::new(StatusCode::INTERNAL_SERVER_ERROR, INTERNAL).into_response()
+    Problem::internal().into_response()
+}
+
+/// Every kind of a module has its section in `docs/problems.md`, which the
+/// type of the problem leads to.
+#[cfg(test)]
+pub(crate) fn assert_described(kinds: &[impl ProblemKind]) {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../docs/problems.md");
+    let described = std::fs::read_to_string(path).unwrap();
+    for kind in kinds {
+        let heading = format!("## {}\n", heading(kind.code()));
+        let status = format!("**Status {}**, code `{}`", kind.status().as_u16(), kind.code());
+        assert!(described.contains(&heading), "{heading}");
+        assert!(described.contains(&status), "{status}");
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use std::borrow::Cow;
-    use std::fs;
-    use std::path::Path;
 
     use axum::body::Body;
     use axum::extract::FromRequest;
@@ -241,7 +324,7 @@ mod tests {
     use serde_json::json;
     use validator::{ValidationError, ValidationErrors};
 
-    use super::{CODES_OF_STATUSES, JsonBody, Problem, VALIDATION_FAILED, panicked};
+    use super::{CommonProblem, JsonBody, Problem, StatusProblem, panicked};
 
     #[tokio::test]
     async fn a_field_the_api_does_not_know_is_a_bad_request() {
@@ -284,45 +367,18 @@ mod tests {
 
     #[test]
     fn a_problem_of_its_own_kind_leads_to_its_description() {
-        let body = serde_json::to_value(Problem::new(StatusCode::CONFLICT, "roles.errors.still_assigned")).unwrap();
+        let body = serde_json::to_value(Problem::new(CommonProblem::ValidationFailed)).unwrap();
 
         assert_eq!(
             body["type"],
-            "https://github.com/vertyll/rust-axum-app/blob/main/docs/problems.md#roles-still-assigned"
+            "https://github.com/vertyll/rust-axum-app/blob/main/docs/problems.md#validation"
         );
-        assert_eq!(body["title"], "Roles still assigned");
-    }
-
-    /// Each module names its refusals in `infrastructure/http/error.rs`; what
-    /// it says of one field belongs to the validation problem.
-    #[test]
-    fn every_kind_of_problem_is_described() {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-        let described = fs::read_to_string(root.join("../docs/problems.md")).unwrap();
-        let mut codes = vec![VALIDATION_FAILED.to_owned()];
-        for module in fs::read_dir(root.join("src")).unwrap() {
-            let Ok(source) = fs::read_to_string(module.unwrap().path().join("infrastructure/http/error.rs")) else {
-                continue;
-            };
-            codes.extend(
-                source
-                    .lines()
-                    .filter(|line| !line.contains("Problem::field"))
-                    .flat_map(|line| line.split('"').skip(1).step_by(2))
-                    .filter(|text| text.contains(".errors.") && !CODES_OF_STATUSES.contains(text))
-                    .map(str::to_owned),
-            );
-        }
-
-        assert!(codes.len() > 10, "{codes:?}");
-        for code in codes {
-            assert!(described.contains(&format!("code `{code}`")), "{code}");
-        }
+        assert_eq!(body["title"], "Validation");
     }
 
     #[test]
     fn plain_problem_omits_empty_members() {
-        let body = serde_json::to_value(Problem::new(StatusCode::NOT_FOUND, "errors.not_found")).unwrap();
+        let body = serde_json::to_value(Problem::of_status(StatusCode::NOT_FOUND, StatusProblem::NotFound)).unwrap();
 
         assert_eq!(
             body,

@@ -22,12 +22,14 @@ use serde::{Deserialize, Serialize};
 use url::form_urlencoded;
 use validator::Validate;
 
-use super::problem::{BAD_REQUEST, Problem};
+use super::problem::{Problem, StatusProblem};
 use super::public_url::PublicUrl;
 use crate::shared_kernel::pagination::{Cursor, MAX_PAGE_SIZE, PageRequest, PageResult};
 
 const DEFAULT_LIMIT: u32 = 20;
 const PREFER: &str = "prefer";
+const PREFERENCE_APPLIED: &str = "preference-applied";
+const TOTAL_COUNT: &str = "return=total-count";
 const CURSOR: &str = "cursor";
 const LIMIT: &str = "limit";
 const NONCE_BYTES: usize = 12;
@@ -182,7 +184,7 @@ impl<S: Send + Sync, K: Clone + DeserializeOwned> FromRequestParts<S> for PagedL
             None | Some("") => Cursor::First,
             Some(text) => paging
                 .open(text, &name_of(&address))
-                .ok_or_else(|| Problem::new(axum::http::StatusCode::BAD_REQUEST, BAD_REQUEST))?,
+                .ok_or_else(|| Problem::of_status(axum::http::StatusCode::BAD_REQUEST, StatusProblem::BadRequest))?,
         };
         Ok(Self {
             page: PageRequest::new(from, query.limit)
@@ -203,11 +205,7 @@ fn asks_for_the_total(headers: &HeaderMap) -> bool {
         .filter_map(|value| value.to_str().ok())
         .flat_map(|value| value.split(','))
         .filter_map(|preference| preference.split(';').next())
-        .any(|preference| {
-            preference
-                .replace([' ', '"'], "")
-                .eq_ignore_ascii_case("return=total-count")
-        })
+        .any(|preference| preference.replace([' ', '"'], "").eq_ignore_ascii_case(TOTAL_COUNT))
 }
 
 fn parameters(address: &Uri) -> impl Iterator<Item = (String, String)> {
@@ -242,10 +240,12 @@ pub struct PageResponse<T> {
 }
 
 /// Says that the answer depends on the preference, so that no cache gives a
-/// page with the total for one without.
+/// page with the total for one without, and whether the preference was
+/// honored.
 impl<T: Serialize> IntoResponse for PageResponse<T> {
     fn into_response(self) -> Response {
-        ([(header::VARY, PREFER)], Json(self)).into_response()
+        let applied = self.total.map(|_| [(PREFERENCE_APPLIED, TOTAL_COUNT)]);
+        ([(header::VARY, PREFER)], applied, Json(self)).into_response()
     }
 }
 
@@ -322,6 +322,25 @@ mod tests {
                 .get("total")
                 .is_none()
         );
+    }
+
+    #[test]
+    fn the_answer_says_whether_the_total_was_counted() {
+        let page = |total| super::PageResponse::<u8> {
+            items: Vec::new(),
+            total,
+            this: String::new(),
+            first: String::new(),
+            prev: None,
+            next: None,
+            last: String::new(),
+        };
+
+        let counted = page(Some(7)).into_response();
+        assert_eq!(counted.headers()["preference-applied"], "return=total-count");
+        let uncounted = page(None).into_response();
+        assert!(!uncounted.headers().contains_key("preference-applied"));
+        assert_eq!(uncounted.headers()["vary"], "prefer");
     }
 
     #[tokio::test]

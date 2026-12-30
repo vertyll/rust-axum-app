@@ -18,8 +18,9 @@ There is no `detail`, as the text is the client's to render, and no `instance`, 
 
 The client translates: it loads the catalog from `GET /translations/{language}` and formats `code` with `args` as
 an ICU MessageFormat message, in its reader's language. A new error is therefore a new key in its module's
-`i18n/en.json` and `pl.json`, never a sentence in the code. Each module maps its domain errors to keys
-in `infrastructure/http/error.rs`, and a test fails until [Problems](../problems.md) describes the new one.
+`i18n/en.json` and `pl.json`, never a sentence in the code. Each module maps its domain errors to
+the values of an enum in `infrastructure/http/error.rs`, each with its status and its key. The enum is declared with
+`problem_kinds!`, whose test fails until [Problems](../problems.md) describes the new one.
 
 Two refusals come from the router rather than a module. A request to the API that takes longer than 25 seconds is
 answered `503` with `errors.timeout`; the local disk's `/uploads` transfers have no such limit, as they last as long as
