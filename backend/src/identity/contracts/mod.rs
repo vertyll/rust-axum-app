@@ -2,4 +2,4 @@
 //! declare their permissions and stock roles in, which identity grants through
 //! roles.
 
-pub use super::domain::permission::{Catalogue, Declared, Permission, StockRole};
+pub use super::domain::permission::{Catalog, Declared, Permission, StockRole};

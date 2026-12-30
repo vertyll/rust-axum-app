@@ -27,16 +27,16 @@ use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 use uuid::Uuid;
 
-use crate::files::application::permissions::CATALOGUE as FILES_CATALOGUE;
+use crate::files::application::permissions::CATALOG as FILES_CATALOG;
 use crate::files::application::{FileStorage, FilesService};
 use crate::files::domain::FileRepository;
 use crate::files::infrastructure::http as files_http;
 use crate::files::infrastructure::persistence::ToastyFileRepository;
 use crate::files::infrastructure::storage::{LocalFileStorage, S3FileStorage, S3Settings, Storages};
 use crate::identity::application::IdentityService;
-use crate::identity::application::permissions::CATALOGUE as IDENTITY_CATALOGUE;
+use crate::identity::application::permissions::CATALOG as IDENTITY_CATALOG;
 use crate::identity::application::ports::IdentityPorts;
-use crate::identity::domain::{Catalogue, IdentityError};
+use crate::identity::domain::{Catalog, IdentityError};
 use crate::identity::infrastructure::http as identity_http;
 use crate::identity::infrastructure::keycloak::{
     HttpRealmAdmin, HttpTokenEndpoint, JwksTokenVerifier, KeycloakSettings, SharedRefreshes,
@@ -53,7 +53,7 @@ use crate::shared_http::public_url::PublicUrl;
 use crate::shared_http::{flow_id, problem, timeout};
 use crate::shared_kernel::messages::Messages;
 use crate::translations::application::TranslationsService;
-use crate::translations::application::permissions::CATALOGUE as TRANSLATIONS_CATALOGUE;
+use crate::translations::application::permissions::CATALOG as TRANSLATIONS_CATALOG;
 use crate::translations::domain::TranslationRepository;
 use crate::translations::infrastructure::defaults;
 use crate::translations::infrastructure::http as translations_http;
@@ -76,7 +76,7 @@ impl IdentityPorts for ProductionPorts {
 
 /// What every module checks and the roles they ship with, registered with
 /// the identity module at start-up.
-pub const CATALOGUES: [Catalogue; 3] = [IDENTITY_CATALOGUE, FILES_CATALOGUE, TRANSLATIONS_CATALOGUE];
+pub const CATALOGS: [Catalog; 3] = [IDENTITY_CATALOG, FILES_CATALOG, TRANSLATIONS_CATALOG];
 
 /// The texts of one area of the front-end's pages, which live here so that an
 /// administrator may edit them too.
@@ -338,7 +338,7 @@ async fn remove_abandoned_uploads(files: &AppFilesService) {
 }
 
 pub async fn register_permissions(services: &Services) -> Result<(), IdentityError> {
-    services.identity.register(&CATALOGUES).await
+    services.identity.register(&CATALOGS).await
 }
 
 fn keycloak_settings(config: &AppConfig) -> KeycloakSettings {
@@ -373,7 +373,7 @@ mod tests {
     use jiff::Timestamp;
     use secrecy::SecretString;
 
-    use super::{CATALOGUES, MESSAGES, Services, routes};
+    use super::{CATALOGS, MESSAGES, Services, routes};
     use crate::files::application::testing::files_harness;
     use crate::files::infrastructure::storage::LocalFileStorage;
     use crate::identity::application::testing::Harness as IdentityHarness;
@@ -434,9 +434,9 @@ mod tests {
 
     #[test]
     fn a_message_shipped_in_both_languages_uses_the_same_placeholders_in_each() {
-        let catalogue = shipped(&MESSAGES).unwrap();
+        let catalog = shipped(&MESSAGES).unwrap();
 
-        let differing: Vec<&String> = catalogue
+        let differing: Vec<&String> = catalog
             .iter()
             .filter(|(_, text)| Language::ALL.into_iter().all(|language| text.has(language)))
             .filter(|(_, text)| icu::placeholders(&text.pl) != icu::placeholders(&text.en))
@@ -462,12 +462,12 @@ mod tests {
     #[test]
     fn every_permission_has_one_module_and_every_stock_grant_is_declared() {
         let mut names = BTreeSet::new();
-        for permission in CATALOGUES.iter().flat_map(|catalogue| catalogue.permissions) {
+        for permission in CATALOGS.iter().flat_map(|catalog| catalog.permissions) {
             assert!(names.insert(permission.name), "{} is declared twice", permission.name);
         }
-        for grant in CATALOGUES
+        for grant in CATALOGS
             .iter()
-            .flat_map(|catalogue| catalogue.stock_roles)
+            .flat_map(|catalog| catalog.stock_roles)
             .flat_map(|role| role.grants)
         {
             assert!(names.contains(grant), "{grant} is granted but not declared");

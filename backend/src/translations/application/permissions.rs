@@ -1,7 +1,7 @@
-//! What the translations module checks. Reading a language's catalogue
+//! What the translations module checks. Reading a language's catalog
 //! needs no account.
 
-use crate::identity::contracts::{Catalogue, Declared, Permission};
+use crate::identity::contracts::{Catalog, Declared, Permission};
 
 pub struct TranslationsView;
 
@@ -17,7 +17,7 @@ impl Permission for TranslationsEdit {
     const DESCRIPTION: &'static str = "Change messages and reset them to their defaults";
 }
 
-pub const CATALOGUE: Catalogue = Catalogue {
+pub const CATALOG: Catalog = Catalog {
     module: "translations",
     permissions: &[Declared::of::<TranslationsView>(), Declared::of::<TranslationsEdit>()],
     stock_roles: &[],

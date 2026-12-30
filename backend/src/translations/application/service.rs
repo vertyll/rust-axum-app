@@ -29,7 +29,7 @@ impl<R: TranslationRepository> TranslationsService<R> {
         }
     }
 
-    pub async fn catalogue(&self, language: Language) -> Result<BTreeMap<String, String>, TranslationsError> {
+    pub async fn catalog(&self, language: Language) -> Result<BTreeMap<String, String>, TranslationsError> {
         let translations = self.repository.find_all().await?;
         Ok(translations
             .into_iter()
@@ -108,7 +108,7 @@ impl<R: TranslationRepository> TranslationsService<R> {
         })
     }
 
-    /// Brings the stored catalogue in line with the shipped defaults: adds
+    /// Brings the stored catalog in line with the shipped defaults: adds
     /// new keys, adopts changed defaults and drops keys the code no longer uses.
     pub async fn synchronize(&self) -> Result<(), TranslationsError> {
         let now = Timestamp::now();
@@ -231,9 +231,9 @@ mod tests {
         let current = service(&[("a", text("A2", "A2")), ("b", text("B", "B"))], repository.clone());
         current.synchronize().await.unwrap();
 
-        let catalogue = current.catalogue(Language::Pl).await.unwrap();
-        assert_eq!(catalogue.keys().collect::<Vec<_>>(), ["a", "b"]);
-        assert_eq!(catalogue["a"], "A2");
+        let catalog = current.catalog(Language::Pl).await.unwrap();
+        assert_eq!(catalog.keys().collect::<Vec<_>>(), ["a", "b"]);
+        assert_eq!(catalog["a"], "A2");
     }
 
     #[tokio::test]
@@ -248,25 +248,25 @@ mod tests {
             .unwrap();
         translations.synchronize().await.unwrap();
         assert_eq!(
-            translations.catalogue(Language::Pl).await.unwrap()["greeting"],
+            translations.catalog(Language::Pl).await.unwrap()["greeting"],
             "Witaj {name}"
         );
 
         translations.reset("greeting", Language::Pl).await.unwrap();
         assert_eq!(
-            translations.catalogue(Language::Pl).await.unwrap()["greeting"],
+            translations.catalog(Language::Pl).await.unwrap()["greeting"],
             "Cześć {name}"
         );
     }
 
     #[tokio::test]
-    async fn a_text_a_language_lacks_is_left_out_of_its_catalogue_and_found_by_the_list() {
+    async fn a_text_a_language_lacks_is_left_out_of_its_catalog_and_found_by_the_list() {
         let defaults = [("both", text("Oba", "Both")), ("one", text("", "One"))];
         let translations = service(&defaults, InMemoryTranslations::default());
         translations.synchronize().await.unwrap();
 
-        assert_eq!(translations.catalogue(Language::Pl).await.unwrap().len(), 1);
-        assert_eq!(translations.catalogue(Language::En).await.unwrap().len(), 2);
+        assert_eq!(translations.catalog(Language::Pl).await.unwrap().len(), 1);
+        assert_eq!(translations.catalog(Language::En).await.unwrap().len(), 2);
         let missing = translations.list("", Some(TranslationStatus::Missing)).await.unwrap();
         assert_eq!(
             missing.iter().map(|found| found.key.as_str()).collect::<Vec<_>>(),

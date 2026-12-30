@@ -1,6 +1,6 @@
 //! What the files module checks: reading files, and changing them.
 
-use crate::identity::contracts::{Catalogue, Declared, Permission};
+use crate::identity::contracts::{Catalog, Declared, Permission};
 
 pub struct FilesView;
 
@@ -16,7 +16,7 @@ impl Permission for FilesManage {
     const DESCRIPTION: &'static str = "Upload files, change their details, and delete them";
 }
 
-pub const CATALOGUE: Catalogue = Catalogue {
+pub const CATALOG: Catalog = Catalog {
     module: "files",
     permissions: &[Declared::of::<FilesView>(), Declared::of::<FilesManage>()],
     stock_roles: &[],

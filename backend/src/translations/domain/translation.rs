@@ -57,7 +57,7 @@ impl LocalizedText {
     }
 }
 
-/// What an administrator looks for in the catalogue; a translation is in a
+/// What an administrator looks for in the catalog; a translation is in a
 /// status when any of its languages is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TranslationStatus {
@@ -69,7 +69,7 @@ pub enum TranslationStatus {
     Outdated,
 }
 
-/// One catalogue entry: the message clients render and the shipped default
+/// One catalog entry: the message clients render and the shipped default
 /// it falls back to.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Translation {

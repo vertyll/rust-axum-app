@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use jiff::{SignedDuration, Timestamp};
 
 use crate::identity::application::IdentityService;
-use crate::identity::application::permissions::CATALOGUE;
+use crate::identity::application::permissions::CATALOG;
 use crate::identity::application::ports::{IdentityPorts, RealmAdmin, TokenEndpoint, TokenVerifier};
 use crate::identity::application::session::{TokenPair, VerifiedToken};
 use crate::identity::domain::{
@@ -285,7 +285,7 @@ pub(crate) struct Harness {
 }
 
 impl Harness {
-    /// A service whose registry holds the identity module's own catalogue.
+    /// A service whose registry holds the identity module's own catalog.
     pub(crate) async fn new() -> Self {
         let users = InMemoryUsers::default();
         let roles = InMemoryRoles::default();
@@ -300,7 +300,7 @@ impl Harness {
             realm.clone(),
             verifier.clone(),
         );
-        service.register(&[CATALOGUE]).await.unwrap();
+        service.register(&[CATALOG]).await.unwrap();
         Self {
             service,
             users,

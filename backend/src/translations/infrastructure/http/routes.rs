@@ -16,7 +16,7 @@ use validator::Validate;
 
 use super::error::ApiError;
 use super::requests::{StatusFilter, TranslationRequest};
-use super::responses::{CatalogueResponse, ImportResponse, TranslationResponse};
+use super::responses::{CatalogResponse, ImportResponse, TranslationResponse};
 use crate::identity::guards::Permitted;
 use crate::shared_http::description::Bytes;
 use crate::shared_http::pagination::{PageQuery, PageResponse, PagedList};
@@ -28,16 +28,16 @@ use crate::translations::infrastructure::spreadsheet;
 
 type Translations<R> = State<Arc<TranslationsService<R>>>;
 
-/// `GET /{language}` — the whole catalogue of one language, open to anyone. A
+/// `GET /{language}` — the whole catalog of one language, open to anyone. A
 /// client asks each time whether the texts have changed, so that a changed one
 /// is not shown as it was.
 pub fn translations_public_router<R: TranslationRepository>(
     translations: Arc<TranslationsService<R>>,
 ) -> OpenApiRouter {
-    OpenApiRouter::new().routes(routes!(catalogue)).with_state(translations)
+    OpenApiRouter::new().routes(routes!(catalog)).with_state(translations)
 }
 
-/// Catalogue management; the composition root puts it behind the auth layer.
+/// Catalog management; the composition root puts it behind the auth layer.
 pub fn translations_admin_router<R: TranslationRepository>(translations: Arc<TranslationsService<R>>) -> OpenApiRouter {
     OpenApiRouter::new()
         .routes(routes!(list))
@@ -54,16 +54,16 @@ pub fn translations_admin_router<R: TranslationRepository>(translations: Arc<Tra
     summary = "Get every text in one language",
     params(("language" = String, Path)),
     security(()),
-    responses((status = 200, description = "The texts of the language.", body = CatalogueResponse, headers(("ETag" = String, description = "Changes with the texts."), ("Cache-Control" = String, description = "Always no-cache: ask each time, with If-None-Match."))), (status = 304, description = "The texts are as the client has them.")),
+    responses((status = 200, description = "The texts of the language.", body = CatalogResponse, headers(("ETag" = String, description = "Changes with the texts."), ("Cache-Control" = String, description = "Always no-cache: ask each time, with If-None-Match."))), (status = 304, description = "The texts are as the client has them.")),
 )]
-async fn catalogue<R: TranslationRepository>(
+async fn catalog<R: TranslationRepository>(
     State(translations): Translations<R>,
     PathParam(language): PathParam<String>,
     headers: HeaderMap,
 ) -> Result<Response, ApiError> {
     let language: Language = language.parse()?;
-    let catalogue = translations.catalogue(language).await?;
-    let etag = etag_of(&catalogue);
+    let catalog = translations.catalog(language).await?;
+    let etag = etag_of(&catalog);
     let unchanged = headers
         .get_all(header::IF_NONE_MATCH)
         .iter()
@@ -73,13 +73,13 @@ async fn catalogue<R: TranslationRepository>(
     Ok(if unchanged {
         (StatusCode::NOT_MODIFIED, caching).into_response()
     } else {
-        (caching, Json(CatalogueResponse::new(language, catalogue))).into_response()
+        (caching, Json(CatalogResponse::new(language, catalog))).into_response()
     })
 }
 
-fn etag_of(catalogue: &BTreeMap<String, String>) -> String {
+fn etag_of(catalog: &BTreeMap<String, String>) -> String {
     let mut digest = Sha256::new();
-    for text in catalogue.iter().flat_map(|(key, message)| [key, message]) {
+    for text in catalog.iter().flat_map(|(key, message)| [key, message]) {
         // The length first, so that no text can pass for the end of another.
         digest.update(text.len().to_be_bytes());
         digest.update(text);
@@ -245,7 +245,7 @@ mod tests {
     use crate::translations::application::testing::InMemoryTranslations;
     use crate::translations::domain::{LocalizedText, Translation, TranslationRepository as _};
 
-    async fn catalogue(repository: &InMemoryTranslations, etag: Option<&str>) -> Response {
+    async fn catalog(repository: &InMemoryTranslations, etag: Option<&str>) -> Response {
         let service = Arc::new(TranslationsService::new(repository.clone(), BTreeMap::new()));
         let mut request = Request::get("/pl");
         if let Some(etag) = etag {
@@ -272,16 +272,16 @@ mod tests {
     async fn the_texts_are_sent_again_only_once_they_have_changed() {
         let repository = InMemoryTranslations::default();
         store(&repository, "Zapisz").await;
-        let first = catalogue(&repository, None).await;
+        let first = catalog(&repository, None).await;
         assert_eq!(first.headers()[header::CACHE_CONTROL], "no-cache");
         let etag = first.headers()[header::ETAG].to_str().unwrap();
 
         assert_eq!(
-            catalogue(&repository, Some(etag)).await.status(),
+            catalog(&repository, Some(etag)).await.status(),
             StatusCode::NOT_MODIFIED
         );
         store(&repository, "Zachowaj").await;
-        assert_eq!(catalogue(&repository, Some(etag)).await.status(), StatusCode::OK);
+        assert_eq!(catalog(&repository, Some(etag)).await.status(), StatusCode::OK);
     }
 
     #[test]

@@ -7,7 +7,7 @@ Answers: who decides what a person may do, and where that decision is made.
 | Concern                         | Owner                        | Where it lives                                        |
 |---------------------------------|------------------------------|-------------------------------------------------------|
 | Who the person is               | Keycloak                     | the access token, `realm_access.roles`                |
-| Which permissions exist         | the module that checks one   | its `CATALOGUE`, in `application/permissions.rs`      |
+| Which permissions exist         | the module that checks one   | its `CATALOG`, in `application/permissions.rs`        |
 | What a role grants              | the `identity` module        | the `role`, `permission` and `role_permission` tables |
 | Whether this request is allowed | the handler's `Permitted<P>` | the `Caller`, built once per request                  |
 
@@ -27,7 +27,7 @@ impl Permission for FilesManage {
     const DESCRIPTION: &'static str = "Change any file's details, and delete files";
 }
 
-pub const CATALOGUE: Catalogue = Catalogue {
+pub const CATALOG: Catalog = Catalog {
     module: "files",
     permissions: &[Declared::of::<FilesManage>()],
     stock_roles: &[],
@@ -40,7 +40,7 @@ A handler names the type in its extractor, so a misspelt permission does not com
 async fn delete_file(Permitted(caller, _): Permitted<FilesManage>, /* … */) { /* … */ }
 ```
 
-`bootstrap::CATALOGUES` lists every module's catalog, and the application registers them on every start, before it
+`bootstrap::CATALOGS` lists every module's catalog, and the application registers them on every start, before it
 listens:
 
 | Rule                                                | Why                                                                     |
@@ -140,8 +140,8 @@ permission's name as the `permission` argument.
 ## Adding a permission
 
 1. Declare it as a type implementing `Permission` in the module's `application/permissions.rs`, and add it to the
-   module's `CATALOGUE`.
-2. A new module adds its `CATALOGUE` to `bootstrap::CATALOGUES`.
+   module's `CATALOG`.
+2. A new module adds its `CATALOG` to `bootstrap::CATALOGS`.
 3. Guard the handler with `identity::guards::Permitted<ThePermission>`.
 
 Nothing else changes: the next start registers it, and `admin` holds it at once.

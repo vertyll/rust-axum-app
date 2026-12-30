@@ -11,12 +11,12 @@ use crate::translations::domain::{Language, LocalizedText, Rejection, RejectionR
 /// The messages of one language by their keys, in an object so that a field can
 /// be added without breaking a client.
 #[derive(Debug, Serialize, ToSchema)]
-pub struct CatalogueResponse {
+pub struct CatalogResponse {
     pub language: &'static str,
     pub entries: BTreeMap<String, String>,
 }
 
-impl CatalogueResponse {
+impl CatalogResponse {
     #[must_use]
     pub fn new(language: Language, entries: BTreeMap<String, String>) -> Self {
         Self {

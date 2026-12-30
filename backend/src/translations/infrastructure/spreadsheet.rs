@@ -1,4 +1,4 @@
-//! The catalogue as an XLSX sheet a translator edits: a row per key, a column
+//! The catalog as an XLSX sheet a translator edits: a row per key, a column
 //! per language.
 
 use std::io::Cursor;

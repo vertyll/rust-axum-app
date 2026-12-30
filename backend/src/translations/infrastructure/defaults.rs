@@ -1,4 +1,4 @@
-//! The default catalogue: the messages every module ships, merged. A key may
+//! The default catalog: the messages every module ships, merged. A key may
 //! have a text in one language only, and an administrator fills in the other;
 //! no key may be shipped twice.
 
@@ -14,17 +14,17 @@ use crate::translations::domain::{Language, LocalizedText, icu};
 /// When a file is not a JSON object of valid ICU messages, a key has no text in
 /// any language, or two owners ship the same key.
 pub fn shipped(all: &[Messages]) -> anyhow::Result<BTreeMap<String, LocalizedText>> {
-    let mut catalogue = BTreeMap::new();
+    let mut catalog = BTreeMap::new();
     let mut owners: BTreeMap<String, &str> = BTreeMap::new();
     for messages in all {
         for (key, text) in merge(messages)? {
             if let Some(first) = owners.insert(key.clone(), messages.owner) {
                 bail!("{key} is shipped by both {first} and {}", messages.owner);
             }
-            catalogue.insert(key, text);
+            catalog.insert(key, text);
         }
     }
-    Ok(catalogue)
+    Ok(catalog)
 }
 
 fn merge(messages: &Messages) -> anyhow::Result<BTreeMap<String, LocalizedText>> {
@@ -74,9 +74,9 @@ mod tests {
             en: r#"{"other.bye": "Bye"}"#,
         };
 
-        let catalogue = shipped(&[GREETING, other]).unwrap();
+        let catalog = shipped(&[GREETING, other]).unwrap();
 
-        assert_eq!(catalogue.keys().collect::<Vec<_>>(), ["greeting.hello", "other.bye"]);
+        assert_eq!(catalog.keys().collect::<Vec<_>>(), ["greeting.hello", "other.bye"]);
     }
 
     #[test]
@@ -90,10 +90,10 @@ mod tests {
     fn a_key_with_a_text_in_one_language_is_taken_with_the_other_empty() {
         let partial = Messages { pl: "{}", ..GREETING };
 
-        let catalogue = shipped(&[partial]).unwrap();
+        let catalog = shipped(&[partial]).unwrap();
 
-        assert_eq!(catalogue["greeting.hello"].pl, "");
-        assert_eq!(catalogue["greeting.hello"].en, "Hello {name}");
+        assert_eq!(catalog["greeting.hello"].pl, "");
+        assert_eq!(catalog["greeting.hello"].en, "Hello {name}");
     }
 
     #[test]

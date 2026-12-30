@@ -10,7 +10,7 @@ use crate::identity::application::ports::{IdentityPorts, RealmAdmin};
 use crate::identity::application::service::IdentityService;
 use crate::identity::domain::role_rules::{check_removal, check_restriction, check_taking};
 use crate::identity::domain::{
-    Catalogue, IdentityError, PermissionRegistry, RegisteredPermission, Role, RoleName, RoleRepository, UserId,
+    Catalog, IdentityError, PermissionRegistry, RegisteredPermission, Role, RoleName, RoleRepository, UserId,
     UserRepository,
 };
 
@@ -41,8 +41,8 @@ impl<P: IdentityPorts> IdentityService<P> {
     /// withdrawn from every role first and dropped from the registry after,
     /// so a failure part way leaves it registered and granted by fewer roles,
     /// never granted while unregistered; the next start finishes the work.
-    pub async fn register(&self, catalogues: &[Catalogue]) -> Result<(), IdentityError> {
-        let declared = RegisteredPermission::declared_in(catalogues);
+    pub async fn register(&self, catalogs: &[Catalog]) -> Result<(), IdentityError> {
+        let declared = RegisteredPermission::declared_in(catalogs);
         let names: BTreeSet<&str> = declared.iter().map(|permission| permission.name.as_str()).collect();
         if let Some(duplicate) = declared
             .iter()
@@ -54,7 +54,7 @@ impl<P: IdentityPorts> IdentityService<P> {
                 duplicate.1.name
             )));
         }
-        let stock_roles = catalogues.iter().flat_map(|catalogue| catalogue.stock_roles);
+        let stock_roles = catalogs.iter().flat_map(|catalog| catalog.stock_roles);
         if let Some(grant) = stock_roles
             .clone()
             .flat_map(|stock| stock.grants)
@@ -245,11 +245,11 @@ impl<P: IdentityPorts> IdentityService<P> {
 mod tests {
     use std::collections::BTreeSet;
 
-    use crate::identity::application::permissions::CATALOGUE;
+    use crate::identity::application::permissions::CATALOG;
     use crate::identity::application::testing::{Harness, identity};
     use crate::identity::application::{NewRole, RoleChanges};
     use crate::identity::domain::{
-        Catalogue, Declared, IdentityError, RoleName, RoleRepository, StockRole, UserRepository,
+        Catalog, Declared, IdentityError, RoleName, RoleRepository, StockRole, UserRepository,
     };
 
     fn names(permissions: &[&str]) -> BTreeSet<String> {
@@ -294,7 +294,7 @@ mod tests {
             .update_role("user", changes(false, &["USERS_VIEW"]))
             .await
             .unwrap();
-        harness.service.register(&[CATALOGUE]).await.unwrap();
+        harness.service.register(&[CATALOG]).await.unwrap();
         let user = harness.service.get_role("user").await.unwrap();
         assert_eq!(
             user.permissions,
@@ -305,7 +305,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_stock_role_gains_only_permissions_never_seen_before() {
-        const FIRST: Catalogue = Catalogue {
+        const FIRST: Catalog = Catalog {
             module: "reports",
             permissions: &[declared("REPORTS_VIEW")],
             stock_roles: &[StockRole {
@@ -315,7 +315,7 @@ mod tests {
                 grants: &["REPORTS_VIEW"],
             }],
         };
-        const LATER: Catalogue = Catalogue {
+        const LATER: Catalog = Catalog {
             module: "reports",
             permissions: &[declared("REPORTS_VIEW"), declared("REPORTS_EXPORT")],
             stock_roles: &[StockRole {
@@ -326,14 +326,14 @@ mod tests {
             }],
         };
         let harness = Harness::new().await;
-        harness.service.register(&[CATALOGUE, FIRST]).await.unwrap();
+        harness.service.register(&[CATALOG, FIRST]).await.unwrap();
         harness
             .service
             .update_role("analyst", changes(false, &[]))
             .await
             .unwrap();
 
-        harness.service.register(&[CATALOGUE, LATER]).await.unwrap();
+        harness.service.register(&[CATALOG, LATER]).await.unwrap();
 
         let analyst = harness.service.get_role("analyst").await.unwrap();
         assert_eq!(analyst.permissions, names(&["REPORTS_EXPORT"]));
@@ -341,9 +341,9 @@ mod tests {
 
     #[tokio::test]
     async fn a_permission_no_module_declares_is_withdrawn_from_every_role() {
-        const FEWER: Catalogue = Catalogue {
+        const FEWER: Catalog = Catalog {
             permissions: &[declared("USERS_VIEW")],
-            ..CATALOGUE
+            ..CATALOG
         };
 
         let harness = Harness::new().await;
@@ -368,13 +368,13 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_catalogue_that_contradicts_itself_stops_the_start() {
-        const TWICE: Catalogue = Catalogue {
+    async fn a_catalog_that_contradicts_itself_stops_the_start() {
+        const TWICE: Catalog = Catalog {
             module: "twice",
             permissions: &[declared("USERS_VIEW")],
             stock_roles: &[],
         };
-        const UNDECLARED: Catalogue = Catalogue {
+        const UNDECLARED: Catalog = Catalog {
             module: "undeclared",
             permissions: &[],
             stock_roles: &[StockRole {
@@ -386,11 +386,11 @@ mod tests {
         };
         let harness = Harness::new().await;
         assert!(matches!(
-            harness.service.register(&[CATALOGUE, TWICE]).await,
+            harness.service.register(&[CATALOG, TWICE]).await,
             Err(IdentityError::CorruptData(_))
         ));
         assert!(matches!(
-            harness.service.register(&[CATALOGUE, UNDECLARED]).await,
+            harness.service.register(&[CATALOG, UNDECLARED]).await,
             Err(IdentityError::UnknownPermission(name)) if name == "NOWHERE"
         ));
     }

@@ -8,12 +8,12 @@ use super::Lang;
 use crate::backend::{self, BackendError};
 
 #[derive(Deserialize)]
-struct Catalogue {
+struct Catalog {
     entries: BTreeMap<String, String>,
 }
 
 pub async fn catalog(cx: &Cx, lang: Lang) -> Result<BTreeMap<String, String>, BackendError> {
     let path = format!("/translations/{}", lang.code());
-    let catalogue: Catalogue = backend::json(cx, backend::public_request(cx, Method::GET, &path)).await?;
-    Ok(catalogue.entries)
+    let catalog: Catalog = backend::json(cx, backend::public_request(cx, Method::GET, &path)).await?;
+    Ok(catalog.entries)
 }

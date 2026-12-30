@@ -1,6 +1,6 @@
 //! What the identity module checks, and the roles it ships with.
 
-use crate::identity::domain::{Catalogue, Declared, Permission, RoleName, StockRole};
+use crate::identity::domain::{Catalog, Declared, Permission, RoleName, StockRole};
 
 pub struct UsersView;
 
@@ -30,7 +30,7 @@ impl Permission for RolesManage {
     const DESCRIPTION: &'static str = "Make, change and remove roles";
 }
 
-pub const CATALOGUE: Catalogue = Catalogue {
+pub const CATALOG: Catalog = Catalog {
     module: "identity",
     permissions: &[
         Declared::of::<UsersView>(),

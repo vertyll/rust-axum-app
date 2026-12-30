@@ -41,7 +41,7 @@ pub struct StockRole {
 
 /// What one module declares: the permissions it checks and the roles it ships with.
 #[derive(Debug, Clone, Copy)]
-pub struct Catalogue {
+pub struct Catalog {
     pub module: &'static str,
     pub permissions: &'static [Declared],
     pub stock_roles: &'static [StockRole],
@@ -57,12 +57,12 @@ pub struct RegisteredPermission {
 
 impl RegisteredPermission {
     #[must_use]
-    pub fn declared_in(catalogues: &[Catalogue]) -> Vec<Self> {
-        catalogues
+    pub fn declared_in(catalogs: &[Catalog]) -> Vec<Self> {
+        catalogs
             .iter()
-            .flat_map(|catalogue| {
-                catalogue.permissions.iter().map(|permission| Self {
-                    module: catalogue.module.to_owned(),
+            .flat_map(|catalog| {
+                catalog.permissions.iter().map(|permission| Self {
+                    module: catalog.module.to_owned(),
                     name: permission.name.to_owned(),
                     description: permission.description.to_owned(),
                 })

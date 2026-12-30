@@ -5,7 +5,7 @@ roles and what they grant. Other modules use only what it publishes:
 
 | Module                | Holds                                                          | Used by                        |
 |-----------------------|----------------------------------------------------------------|--------------------------------|
-| `identity::contracts` | `Permission`, `Declared`, `Catalogue`, `StockRole`             | any layer of another module    |
+| `identity::contracts` | `Permission`, `Declared`, `Catalog`, `StockRole`               | any layer of another module    |
 | `identity::guards`    | `Auth`, `Permitted`, `CallerToken` (the caller's access token) | another module's HTTP adapters |
 
 A module declares its own permissions with the contracts, and a handler states what it needs with a guard.
