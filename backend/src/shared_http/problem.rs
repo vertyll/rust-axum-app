@@ -17,11 +17,11 @@ use validator::ValidationErrors;
 
 pub const PROBLEM_JSON: &str = "application/problem+json";
 
-/// A kind of refusal. Each module lists its own with [`problem_kinds!`].
+/// A kind of refusal. Each module lists its own with `problem_kinds!`.
 pub trait ProblemKind: Copy {
     fn status(self) -> StatusCode;
 
-    /// The key of its text in the translation catalogue.
+    /// The key of its text in the translation catalog.
     fn code(self) -> &'static str;
 }
 
@@ -172,7 +172,7 @@ impl Problem {
     }
 
     /// A `400` listing every rejected field. A validator's message is the
-    /// catalogue key; its parameters (never the submitted `value`) become the
+    /// catalog key; its parameters (never the submitted `value`) become the
     /// field's ICU arguments.
     #[must_use]
     pub fn validation(errors: &ValidationErrors) -> Self {
