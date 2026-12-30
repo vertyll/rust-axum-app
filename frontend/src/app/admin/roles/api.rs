@@ -41,7 +41,7 @@ pub struct RoleChanges<'a> {
 }
 
 pub async fn roles(cx: &Cx, request: PageRequest) -> Result<Page<Role>, BackendError> {
-    backend::json(cx, backend::request(cx, Method::GET, "/admin/roles").query(&request)).await
+    backend::page(cx, "/admin/roles", &request, &()).await
 }
 
 pub async fn role(cx: &Cx, name: &str) -> Result<Role, BackendError> {

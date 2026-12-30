@@ -5,18 +5,21 @@ What the API answers when it refuses a request, and how a client turns that into
 Every refusal is an RFC 9457 problem document (`application/problem+json`, built in
 `shared_http/problem.rs`). The server never sends prose a person reads:
 
-| Field                     | Holds                                                                 |
-|---------------------------|-----------------------------------------------------------------------|
-| `type`, `title`, `status` | `about:blank`, the status's reason phrase, the HTTP status            |
-| `code`                    | a key of the translation catalog, e.g. `errors.not_found`             |
-| `detail`                  | the same key as `code`                                                |
-| `args`                    | the ICU arguments for that key; in a validation error, keyed by field |
-| `errors`                  | in a validation error, the message keys of each invalid field         |
+| Field    | Holds                                                                                                                 |
+|----------|-----------------------------------------------------------------------------------------------------------------------|
+| `type`   | the address of the problem's description in [Problems](../problems.md), or `about:blank` where the status says it all |
+| `title`  | the heading of that description, or the status's reason phrase                                                        |
+| `status` | the HTTP status                                                                                                       |
+| `code`   | a key of the translation catalog, e.g. `roles.errors.not_found`                                                       |
+| `args`   | the ICU arguments for that key; in a validation error, keyed by field                                                 |
+| `errors` | in a validation error, the message keys of each invalid field                                                         |
+
+There is no `detail`, as the text is the client's to render, and no `instance`, as `X-Flow-ID` names the request.
 
 The client translates: it loads the catalog from `GET /translations/{language}` and formats `code` with `args` as
 an ICU MessageFormat message, in its reader's language. A new error is therefore a new key in its module's
 `i18n/en.json` and `pl.json`, never a sentence in the code. Each module maps its domain errors to keys
-in `infrastructure/http/error.rs`.
+in `infrastructure/http/error.rs`, and a test fails until [Problems](../problems.md) describes the new one.
 
 Two refusals come from the router rather than a module. A request to the API that takes longer than 25 seconds is
 answered `503` with `errors.timeout`; the local disk's `/uploads` transfers have no such limit, as they last as long as

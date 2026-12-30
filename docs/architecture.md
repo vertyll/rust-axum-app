@@ -104,13 +104,14 @@ roles grant the permission `P`. Each module declares the permissions it checks: 
 - `PUT` takes a whole resource; `PATCH /files/{id}` takes only the fields that change.
 - What a request does to a resource is a resource of its own, a noun: `PUT /files/{id}/confirmation`,
   `PUT /files/{id}/soft-deletion`, `POST /admin/translations/imports`.
-- A new role is named in `Location`, relative to the request, so the prefix the front-end removed stays right.
+- A new role is named in `Location` by its whole address, which begins with `API_PUBLIC_URL`, never with the `Host` of
+  the request.
 
 ## Collections are paged
 
 `GET /files`, `/users`, `/admin/roles` and `/admin/translations` take `limit`, how many entries to give, 1 to 100 and 20
-by default; a limit out of range is a validation problem. They answer one page, how many entries the whole list has, and
-the whole addresses of the pages one can go to:
+by default; a limit out of range is a validation problem. They answer one page and the whole addresses of the
+pages one can go to:
 
 ```json
 {
@@ -123,11 +124,13 @@ the whole addresses of the pages one can go to:
 }
 ```
 
-`prev` is left out on the first page and `next` on the last. The addresses begin with `API_PUBLIC_URL` and keep the
-filters. A page starts from the cursor in them, which names an entry, rather than from a number of entries to skip, so
-nothing repeats and nothing is left out while others change the list. The cursor is encrypted with `CURSOR_KEY` and
-bound to the path and the filters: with others it is a `400`. `PagedList` in `shared_http` reads it and writes the
-links, and `PageRequest::read` in `shared_kernel` reads the page.
+`total`, how many entries the whole list has, is there only for a request with `Prefer: return=total-count` (RFC
+7240), as counting reads the whole list; the front end asks for it, and the answer names `Prefer` in `Vary`, so no
+cache gives one for the other. `prev` is left out on the first page and `next` on the last. The addresses begin with
+`API_PUBLIC_URL` and keep the filters. A page starts from the cursor in them, which names an entry, rather than from a
+number of entries to skip, so nothing repeats and nothing is left out while others change the list. The cursor is
+encrypted with `CURSOR_KEY` and bound to the path and the filters: with others it is a `400`. `PagedList` in
+`shared_http` reads it and writes the links, and `PageRequest::read` in `shared_kernel` reads the page.
 
 Files and accounts, which grow with use, are paged by the database, by their identifiers, with a count; the newest files
 come first, accounts in the order they were mirrored. Roles and messages, bounded by the code and the configuration, are

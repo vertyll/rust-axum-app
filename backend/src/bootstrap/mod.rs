@@ -49,6 +49,7 @@ use crate::keycloak_account::application::{AccountApi, KeycloakAccountService};
 use crate::keycloak_account::infrastructure::http as keycloak_account_http;
 use crate::keycloak_account::infrastructure::keycloak::HttpAccountApi;
 use crate::shared_http::pagination::Paging;
+use crate::shared_http::public_url::PublicUrl;
 use crate::shared_http::{flow_id, problem, timeout};
 use crate::shared_kernel::messages::Messages;
 use crate::translations::application::TranslationsService;
@@ -223,7 +224,8 @@ pub fn router(services: &Services, config: &AppConfig, redis: RedisPool) -> Rout
         csrf_cookie,
     };
 
-    let paging = Paging::new(config.paging.cursor_key, &config.paging.public_url);
+    let public_url = PublicUrl::new(&config.paging.public_url);
+    let paging = Paging::new(config.paging.cursor_key, public_url.clone());
     let sessions = SessionManagerLayer::new(RedisSessionStore::new(redis, &config.sessions.redis_key_prefix))
         .with_name(config.sessions.cookie_name())
         .with_http_only(true)
@@ -234,7 +236,7 @@ pub fn router(services: &Services, config: &AppConfig, redis: RedisPool) -> Rout
             config.sessions.inactivity_timeout_seconds,
         )));
 
-    Router::from(routes(services, sign_in, paging))
+    Router::from(routes(services, sign_in, paging, public_url))
         .fallback(problem::not_found)
         .layer(sessions)
         .layer(CatchPanicLayer::custom(problem::panicked))
@@ -259,6 +261,7 @@ fn routes<P, A, R, S, T>(
     services: &Services<P, A, R, S, T>,
     sign_in: identity_http::SignInSettings,
     paging: Paging,
+    public_url: PublicUrl,
 ) -> OpenApiRouter
 where
     P: IdentityPorts,
@@ -299,6 +302,7 @@ where
         .nest("/admin", roles_routes)
         .routes(routes!(health))
         .layer(Extension(paging))
+        .layer(Extension(public_url))
         .layer(from_fn_with_state(REQUEST_TIMEOUT, timeout::within));
 
     description::describe(api_routes.nest("/uploads", uploads_routes))
@@ -378,6 +382,7 @@ mod tests {
     use crate::keycloak_account::application::KeycloakAccountService;
     use crate::keycloak_account::application::testing::FakeAccountApi;
     use crate::shared_http::pagination::{CursorKey, Paging};
+    use crate::shared_http::public_url::PublicUrl;
     use crate::translations::application::TranslationsService;
     use crate::translations::application::testing::InMemoryTranslations;
     use crate::translations::domain::{Language, Translation, TranslationStatus, icu};
@@ -407,9 +412,10 @@ mod tests {
             post_login_url: String::new(),
             csrf_cookie: CsrfCookie::new(true),
         };
-        let paging = Paging::new(CursorKey::new([0; 32]), "");
+        let public_url = PublicUrl::new("");
+        let paging = Paging::new(CursorKey::new([0; 32]), public_url.clone());
 
-        let description = routes(&services, sign_in, paging).into_openapi();
+        let description = routes(&services, sign_in, paging, public_url).into_openapi();
 
         for path in [
             "/auth/session",

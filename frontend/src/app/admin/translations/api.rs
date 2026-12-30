@@ -110,11 +110,11 @@ pub async fn list(
     status: &str,
     request: PageRequest,
 ) -> Result<Page<Translation>, BackendError> {
-    let query = backend::request(cx, Method::GET, "/admin/translations")
-        .query(&request)
-        .query(&[("q", filter)])
-        .query(&(!status.is_empty()).then_some([("status", status)]));
-    backend::json(cx, query).await
+    let mut filters = vec![("q", filter)];
+    if !status.is_empty() {
+        filters.push(("status", status));
+    }
+    backend::page(cx, "/admin/translations", &request, &filters).await
 }
 
 pub async fn update(cx: &Cx, key: &str, lang: Lang, text: &str) -> Result<Translation, BackendError> {

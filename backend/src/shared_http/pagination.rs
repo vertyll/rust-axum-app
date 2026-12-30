@@ -10,10 +10,11 @@ use utoipa::ToSchema;
 
 use aes_gcm::aead::{Aead, Payload};
 use aes_gcm::{Aes256Gcm, Key, KeyInit, Nonce};
-use axum::Extension;
 use axum::extract::{FromRequestParts, OriginalUri, Query};
-use axum::http::Uri;
 use axum::http::request::Parts;
+use axum::http::{HeaderMap, Uri, header};
+use axum::response::{IntoResponse, Response};
+use axum::{Extension, Json};
 use base64::Engine;
 use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
 use serde::de::DeserializeOwned;
@@ -22,9 +23,11 @@ use url::form_urlencoded;
 use validator::Validate;
 
 use super::problem::{BAD_REQUEST, Problem};
+use super::public_url::PublicUrl;
 use crate::shared_kernel::pagination::{Cursor, MAX_PAGE_SIZE, PageRequest, PageResult};
 
 const DEFAULT_LIMIT: u32 = 20;
+const PREFER: &str = "prefer";
 const CURSOR: &str = "cursor";
 const LIMIT: &str = "limit";
 const NONCE_BYTES: usize = 12;
@@ -68,17 +71,15 @@ pub struct Paging(Arc<Sealing>);
 
 struct Sealing {
     cipher: Aes256Gcm,
-    public_url: String,
+    public_url: PublicUrl,
 }
 
 impl Paging {
-    /// `public_url` is where clients reach the API, which the links begin
-    /// with.
     #[must_use]
-    pub fn new(key: CursorKey, public_url: &str) -> Self {
+    pub fn new(key: CursorKey, public_url: PublicUrl) -> Self {
         Self(Arc::new(Sealing {
             cipher: Aes256Gcm::new(&Key::<Aes256Gcm>::from(key.0)),
-            public_url: public_url.trim_end_matches('/').to_owned(),
+            public_url,
         }))
     }
 
@@ -125,7 +126,8 @@ fn default_limit() -> u32 {
 }
 
 /// The page of a list a request asks for, sorted by `K`: `?cursor=`, taken
-/// from a link of another page, and `?limit=`.
+/// from a link of another page, and `?limit=`. With the header
+/// `Prefer: return=total-count` (RFC 7240) the answer has the total too.
 pub struct PagedList<K> {
     page: PageRequest<K>,
     paging: Paging,
@@ -159,7 +161,10 @@ impl<K: Clone + Serialize> PagedList<K> {
         }
         let query = query.finish();
         let separator = if query.is_empty() { "" } else { "?" };
-        format!("{}{}{separator}{query}", self.paging.0.public_url, self.address.path())
+        self.paging
+            .0
+            .public_url
+            .of(&format!("{}{separator}{query}", self.address.path()))
     }
 }
 
@@ -180,11 +185,29 @@ impl<S: Send + Sync, K: Clone + DeserializeOwned> FromRequestParts<S> for PagedL
                 .ok_or_else(|| Problem::new(axum::http::StatusCode::BAD_REQUEST, BAD_REQUEST))?,
         };
         Ok(Self {
-            page: PageRequest::new(from, query.limit).expect("the query was validated"),
+            page: PageRequest::new(from, query.limit)
+                .expect("the query was validated")
+                .counted(asks_for_the_total(&parts.headers)),
             paging,
             address,
         })
     }
+}
+
+/// Whether one of the preferences is for the total; each may have parameters
+/// after `;`.
+fn asks_for_the_total(headers: &HeaderMap) -> bool {
+    headers
+        .get_all(PREFER)
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .flat_map(|value| value.split(','))
+        .filter_map(|preference| preference.split(';').next())
+        .any(|preference| {
+            preference
+                .replace([' ', '"'], "")
+                .eq_ignore_ascii_case("return=total-count")
+        })
 }
 
 fn parameters(address: &Uri) -> impl Iterator<Item = (String, String)> {
@@ -203,7 +226,9 @@ fn name_of(address: &Uri) -> String {
 #[derive(Debug, Serialize, ToSchema)]
 pub struct PageResponse<T> {
     pub items: Vec<T>,
-    pub total: u64,
+    /// How many entries the list has, for a request that prefers to know.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub total: Option<u64>,
     #[serde(rename = "self")]
     pub this: String,
     pub first: String,
@@ -214,6 +239,14 @@ pub struct PageResponse<T> {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub next: Option<String>,
     pub last: String,
+}
+
+/// Says that the answer depends on the preference, so that no cache gives a
+/// page with the total for one without.
+impl<T: Serialize> IntoResponse for PageResponse<T> {
+    fn into_response(self) -> Response {
+        ([(header::VARY, PREFER)], Json(self)).into_response()
+    }
 }
 
 /// A whole collection, in an object so that a page or a total can be added
@@ -231,14 +264,23 @@ mod tests {
     use serde_json::Value;
 
     use super::{CursorKey, ListResponse, PagedList, Paging};
+    use crate::shared_http::public_url::PublicUrl;
 
     const PUBLIC_URL: &str = "https://app.example/api";
 
     /// Asks for `address` as a client does: the page of the numbers 1 to 7
     /// that it gets, or the status of the refusal.
     async fn ask(address: &str) -> Result<Value, StatusCode> {
-        let paging = Paging::new(CursorKey::new([7; 32]), PUBLIC_URL);
-        let request = Request::get(address).extension(paging).body(()).unwrap();
+        ask_preferring(address, "return=total-count").await
+    }
+
+    async fn ask_preferring(address: &str, preference: &str) -> Result<Value, StatusCode> {
+        let paging = Paging::new(CursorKey::new([7; 32]), PublicUrl::new(PUBLIC_URL));
+        let request = Request::get(address)
+            .header("Prefer", preference)
+            .extension(paging)
+            .body(())
+            .unwrap();
         let (mut parts, ()) = request.into_parts();
         let list = PagedList::<i64>::from_request_parts(&mut parts, &())
             .await
@@ -267,6 +309,19 @@ mod tests {
         let last = ask(follow(&second, "last")).await.unwrap();
         assert_eq!(last["items"], serde_json::json!([7]));
         assert!(last.get("next").is_none());
+    }
+
+    #[tokio::test]
+    async fn the_total_is_given_to_who_prefers_it() {
+        let asked = ask_preferring("/numbers", "respond-async, Return=\"total-count\"; wait=5").await;
+        assert_eq!(asked.unwrap()["total"], 7);
+        assert!(
+            ask_preferring("/numbers", "return=minimal")
+                .await
+                .unwrap()
+                .get("total")
+                .is_none()
+        );
     }
 
     #[tokio::test]

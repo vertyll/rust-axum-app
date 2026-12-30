@@ -100,7 +100,10 @@ fn names(tags: &str, etag: &str) -> bool {
     path = "/",
     tag = "Translation administration",
     summary = "Get the translations by pages",
-    params(ListQuery, PageQuery),
+    params(
+        ListQuery, PageQuery,
+        ("Prefer" = Option<String>, Header, description = "With return=total-count the page says how many entries the list has."),
+    ),
     security(("bearerAuth" = ["TRANSLATIONS_VIEW"])),
     responses((status = 200, description = "A page of the translations.", body = PageResponse<TranslationResponse>)),
 )]
@@ -109,15 +112,11 @@ async fn list<R: TranslationRepository>(
     Permitted(_caller, _): Permitted<TranslationsView>,
     QueryParams(query): QueryParams<ListQuery>,
     list: PagedList<String>,
-) -> Result<Json<PageResponse<TranslationResponse>>, ApiError> {
+) -> Result<PageResponse<TranslationResponse>, ApiError> {
     let matching = translations
         .list(query.q.as_deref().unwrap_or_default(), query.status.map(Into::into))
         .await?;
-    Ok(Json(list.answer(list.page().slice(
-        matching,
-        |message| message.key.clone(),
-        Ord::cmp,
-    ))))
+    Ok(list.answer(list.page().slice(matching, |message| message.key.clone(), Ord::cmp)))
 }
 
 /// `?q=` keeps the messages whose key or text, in either language, holds it;

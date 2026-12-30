@@ -31,7 +31,7 @@ pub struct FileChanges<'a> {
 }
 
 pub async fn list(cx: &Cx, request: PageRequest) -> Result<Page<StoredFile>, BackendError> {
-    backend::json(cx, backend::request(cx, Method::GET, "/files").query(&request)).await
+    backend::page(cx, "/files", &request, &()).await
 }
 
 pub async fn get(cx: &Cx, id: &str) -> Result<StoredFile, BackendError> {

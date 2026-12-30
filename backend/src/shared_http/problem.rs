@@ -2,6 +2,7 @@
 //! its fields are described in `docs/mechanisms/error-responses.md`.
 
 use std::any::Any;
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use utoipa::ToSchema;
 
@@ -21,17 +22,29 @@ pub const BAD_REQUEST: &str = "errors.bad_request";
 pub const NOT_FOUND: &str = "errors.not_found";
 pub const INTERNAL: &str = "errors.internal";
 pub const TIMEOUT: &str = "errors.timeout";
+pub const AUTHENTICATION_REQUIRED: &str = "auth.errors.authentication_required";
+pub const PERMISSION_DENIED: &str = "auth.errors.permission_denied";
+/// The codes that say no more than the status they come with.
+const CODES_OF_STATUSES: [&str; 6] = [
+    BAD_REQUEST,
+    NOT_FOUND,
+    INTERNAL,
+    TIMEOUT,
+    AUTHENTICATION_REQUIRED,
+    PERMISSION_DENIED,
+];
+const DESCRIPTIONS: &str = "https://github.com/vertyll/rust-axum-app/blob/main/docs/problems.md";
 const INVALID_VALUE: &str = "validation.invalid";
 
 #[derive(Debug, Serialize, ToSchema)]
 pub struct Problem {
     #[serde(rename = "type")]
-    type_uri: &'static str,
-    title: &'static str,
+    #[schema(format = "uri")]
+    type_uri: Cow<'static, str>,
+    title: Cow<'static, str>,
     #[serde(serialize_with = "status_code")]
     #[schema(value_type = u16)]
     status: StatusCode,
-    detail: String,
     code: String,
     #[serde(skip_serializing_if = "Map::is_empty")]
     #[schema(value_type = Object, required = false)]
@@ -42,13 +55,25 @@ pub struct Problem {
 }
 
 impl Problem {
+    /// The type is the address of the problem's description and the title its
+    /// heading, both made from the code; one that says no more than the status
+    /// has the type `about:blank`.
     pub fn new(status: StatusCode, code: impl Into<String>) -> Self {
         let code = code.into();
+        let (type_uri, title) = if CODES_OF_STATUSES.contains(&code.as_str()) {
+            (
+                "about:blank".into(),
+                status.canonical_reason().unwrap_or_default().into(),
+            )
+        } else {
+            let title = heading(&code);
+            let anchor = title.to_lowercase().replace(' ', "-");
+            (format!("{DESCRIPTIONS}#{anchor}").into(), title.into())
+        };
         Self {
-            type_uri: "about:blank",
-            title: status.canonical_reason().unwrap_or_default(),
+            type_uri,
+            title,
             status,
-            detail: code.clone(),
             code,
             args: Map::new(),
             errors: BTreeMap::new(),
@@ -110,6 +135,16 @@ impl Problem {
         }
         entry.as_object_mut().expect("field arguments are an object")
     }
+}
+
+/// The words of a code: `Roles not found` for `roles.errors.not_found`.
+fn heading(code: &str) -> String {
+    let words = code
+        .trim_start_matches("errors.")
+        .replace(".errors.", " ")
+        .replace(['.', '_'], " ");
+    let (first, rest) = words.split_at(1);
+    first.to_uppercase() + rest
 }
 
 impl IntoResponse for Problem {
@@ -197,6 +232,8 @@ pub fn panicked(panic: Box<dyn Any + Send + 'static>) -> Response {
 #[cfg(test)]
 mod tests {
     use std::borrow::Cow;
+    use std::fs;
+    use std::path::Path;
 
     use axum::body::Body;
     use axum::extract::FromRequest;
@@ -204,7 +241,7 @@ mod tests {
     use serde_json::json;
     use validator::{ValidationError, ValidationErrors};
 
-    use super::{JsonBody, Problem, panicked};
+    use super::{CODES_OF_STATUSES, JsonBody, Problem, VALIDATION_FAILED, panicked};
 
     #[tokio::test]
     async fn a_field_the_api_does_not_know_is_a_bad_request() {
@@ -246,6 +283,44 @@ mod tests {
     }
 
     #[test]
+    fn a_problem_of_its_own_kind_leads_to_its_description() {
+        let body = serde_json::to_value(Problem::new(StatusCode::CONFLICT, "roles.errors.still_assigned")).unwrap();
+
+        assert_eq!(
+            body["type"],
+            "https://github.com/vertyll/rust-axum-app/blob/main/docs/problems.md#roles-still-assigned"
+        );
+        assert_eq!(body["title"], "Roles still assigned");
+    }
+
+    /// Each module names its refusals in `infrastructure/http/error.rs`; what
+    /// it says of one field belongs to the validation problem.
+    #[test]
+    fn every_kind_of_problem_is_described() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let described = fs::read_to_string(root.join("../docs/problems.md")).unwrap();
+        let mut codes = vec![VALIDATION_FAILED.to_owned()];
+        for module in fs::read_dir(root.join("src")).unwrap() {
+            let Ok(source) = fs::read_to_string(module.unwrap().path().join("infrastructure/http/error.rs")) else {
+                continue;
+            };
+            codes.extend(
+                source
+                    .lines()
+                    .filter(|line| !line.contains("Problem::field"))
+                    .flat_map(|line| line.split('"').skip(1).step_by(2))
+                    .filter(|text| text.contains(".errors.") && !CODES_OF_STATUSES.contains(text))
+                    .map(str::to_owned),
+            );
+        }
+
+        assert!(codes.len() > 10, "{codes:?}");
+        for code in codes {
+            assert!(described.contains(&format!("code `{code}`")), "{code}");
+        }
+    }
+
+    #[test]
     fn plain_problem_omits_empty_members() {
         let body = serde_json::to_value(Problem::new(StatusCode::NOT_FOUND, "errors.not_found")).unwrap();
 
@@ -255,7 +330,6 @@ mod tests {
                 "type": "about:blank",
                 "title": "Not Found",
                 "status": 404,
-                "detail": "errors.not_found",
                 "code": "errors.not_found",
             })
         );

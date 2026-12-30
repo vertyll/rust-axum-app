@@ -22,11 +22,11 @@ mod tests {
         service.request_upload(request("pending.txt", 5)).await.unwrap();
 
         let listed = service
-            .list(PageRequest::new(Cursor::First, 20).unwrap())
+            .list(PageRequest::new(Cursor::First, 20).unwrap().counted(true))
             .await
             .unwrap();
 
-        assert_eq!(listed.total, 1);
+        assert_eq!(listed.total, Some(1));
         assert_eq!(listed.items[0].id, kept.id);
     }
 
@@ -37,9 +37,15 @@ mod tests {
             uploaded(&service, name).await;
         }
 
-        let first = service.list(PageRequest::new(Cursor::First, 2).unwrap()).await.unwrap();
+        let first = service
+            .list(PageRequest::new(Cursor::First, 2).unwrap().counted(true))
+            .await
+            .unwrap();
         let next = first.next.unwrap();
-        let second = service.list(PageRequest::new(next, 2).unwrap()).await.unwrap();
+        let second = service
+            .list(PageRequest::new(next, 2).unwrap().counted(true))
+            .await
+            .unwrap();
 
         assert_eq!(
             second
@@ -49,6 +55,6 @@ mod tests {
                 .collect::<Vec<_>>(),
             ["a.txt"]
         );
-        assert_eq!((second.total, second.next), (3, None));
+        assert_eq!((second.total, second.next), (Some(3), None));
     }
 }

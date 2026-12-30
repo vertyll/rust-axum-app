@@ -28,6 +28,7 @@ Every document in this repository, the module it belongs to, and what it covers.
 | Document                                              | Module | Kind      | Covers                                                                                 |
 |-------------------------------------------------------|--------|-----------|----------------------------------------------------------------------------------------|
 | [Error responses](docs/mechanisms/error-responses.md) | —      | mechanism | What the API answers when it refuses a request, and how a client turns that into text. |
+| [Problems](docs/problems.md)                          | —      | reference | Every kind of problem the API answers with, what it means and what to do about it.     |
 
 ## Modules
 

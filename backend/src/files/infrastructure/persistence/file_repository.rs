@@ -82,13 +82,13 @@ impl FileRepository for ToastyFileRepository {
     }
 
     async fn page_uploaded(&self, request: PageRequest<i64>) -> Result<PageResult<StoredFile, i64>, FilesError> {
-        let mut db = self.db.clone();
-
-        let total = FileRecord::filter(uploaded())
-            .count()
-            .exec(&mut db)
-            .await
-            .map_err(persistence)?;
+        let total = async {
+            FileRecord::filter(uploaded())
+                .count()
+                .exec(&mut self.db.clone())
+                .await
+                .map_err(persistence)
+        };
         request
             .read(
                 total,

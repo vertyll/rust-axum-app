@@ -39,7 +39,10 @@ where
     path = "/",
     tag = "Files",
     summary = "Get the files by pages",
-    params(PageQuery),
+    params(
+        PageQuery,
+        ("Prefer" = Option<String>, Header, description = "With return=total-count the page says how many entries the list has."),
+    ),
     security(("bearerAuth" = ["FILES_VIEW"])),
     responses((status = 200, description = "A page of the files.", body = PageResponse<FileResponse>)),
 )]
@@ -47,12 +50,12 @@ async fn list_files<R, S>(
     State(files): Files<R, S>,
     Permitted(_caller, _): Permitted<FilesView>,
     list: PagedList<i64>,
-) -> Result<Json<PageResponse<FileResponse>>, ApiError>
+) -> Result<PageResponse<FileResponse>, ApiError>
 where
     R: FileRepository,
     S: FileStorage,
 {
-    Ok(Json(list.answer(files.list(list.page()).await?)))
+    Ok(list.answer(files.list(list.page()).await?))
 }
 
 #[utoipa::path(

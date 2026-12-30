@@ -186,6 +186,21 @@ pub async fn send(cx: &Cx, request: RequestBuilder) -> Result<Response, BackendE
     }
 }
 
+/// The page of a list, with how many items the whole list has, which the back
+/// end counts only for who asks (RFC 7240).
+pub async fn page<T: DeserializeOwned>(
+    cx: &Cx,
+    path: &str,
+    page: &PageRequest,
+    filters: &impl Serialize,
+) -> Result<Page<T>, BackendError> {
+    let request = request(cx, Method::GET, path)
+        .header("prefer", "return=total-count")
+        .query(page)
+        .query(filters);
+    json(cx, request).await
+}
+
 pub async fn json<T: DeserializeOwned>(cx: &Cx, request: RequestBuilder) -> Result<T, BackendError> {
     send(cx, request).await?.json().await.map_err(BackendError::Malformed)
 }

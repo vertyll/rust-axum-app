@@ -11,4 +11,5 @@ pub const MESSAGES: crate::shared_kernel::messages::Messages = crate::shared_ker
     en: include_str!("i18n/en.json"),
 };
 pub mod problem;
+pub mod public_url;
 pub mod timeout;

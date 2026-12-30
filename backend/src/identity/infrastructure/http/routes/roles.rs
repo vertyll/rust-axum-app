@@ -3,10 +3,10 @@
 
 use std::sync::Arc;
 
-use axum::Json;
-use axum::extract::State;
+use axum::extract::{OriginalUri, State};
 use axum::http::{StatusCode, header};
 use axum::response::IntoResponse;
+use axum::{Extension, Json};
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 use validator::Validate;
@@ -22,6 +22,7 @@ use crate::identity::infrastructure::http::requests::{NewRoleRequest, RoleChange
 use crate::identity::infrastructure::http::responses::{ModuleResponse, RoleResponse};
 use crate::shared_http::pagination::{ListResponse, PageQuery, PageResponse, PagedList};
 use crate::shared_http::problem::{JsonBody, PathParam};
+use crate::shared_http::public_url::PublicUrl;
 
 pub fn roles_router<P: IdentityPorts>(identity: Arc<IdentityService<P>>) -> OpenApiRouter {
     OpenApiRouter::new()
@@ -53,7 +54,10 @@ async fn permissions<P: IdentityPorts>(
     path = "/roles",
     tag = "Roles",
     summary = "Get the roles by pages",
-    params(PageQuery),
+    params(
+        PageQuery,
+        ("Prefer" = Option<String>, Header, description = "With return=total-count the page says how many entries the list has."),
+    ),
     security(("bearerAuth" = ["ROLES_VIEW"])),
     responses((status = 200, description = "A page of the roles.", body = PageResponse<RoleResponse>)),
 )]
@@ -61,13 +65,9 @@ async fn list_roles<P: IdentityPorts>(
     State(identity): Identity<P>,
     Permitted(_caller, _): Permitted<RolesView>,
     list: PagedList<String>,
-) -> Result<Json<PageResponse<RoleResponse>>, ApiError> {
+) -> Result<PageResponse<RoleResponse>, ApiError> {
     let roles = identity.list_roles().await?;
-    Ok(Json(list.answer(list.page().slice(
-        roles,
-        |role| role.name.to_string(),
-        Ord::cmp,
-    ))))
+    Ok(list.answer(list.page().slice(roles, |role| role.name.to_string(), Ord::cmp)))
 }
 
 #[utoipa::path(
@@ -99,12 +99,14 @@ async fn get_role<P: IdentityPorts>(
 async fn create_role<P: IdentityPorts>(
     State(identity): Identity<P>,
     Permitted(_caller, _): Permitted<RolesManage>,
+    Extension(public_url): Extension<PublicUrl>,
+    OriginalUri(roles): OriginalUri,
     JsonBody(request): JsonBody<NewRoleRequest>,
 ) -> Result<impl IntoResponse, ApiError> {
     request.validate()?;
     let role = identity.create_role(request.into()).await?;
-    // Relative to the request, so the prefix the front-end removed stays right.
-    let location = [(header::LOCATION, format!("roles/{}", role.name))];
+    let address = public_url.of(&format!("{}/{}", roles.path(), role.name));
+    let location = [(header::LOCATION, address)];
     Ok((StatusCode::CREATED, location, Json(RoleResponse::from(role))))
 }
 

@@ -52,10 +52,9 @@ mod tests {
     fn reads_a_validation_problem() {
         let problem: Problem = serde_json::from_str(
             r#"{
-                "type": "about:blank",
-                "title": "Bad Request",
+                "type": "https://app.example/problems#validation",
+                "title": "Validation",
                 "status": 400,
-                "detail": "errors.validation",
                 "code": "errors.validation",
                 "args": {"description": {"max": 255}},
                 "errors": {"description": ["roles.validators.description.length"]}

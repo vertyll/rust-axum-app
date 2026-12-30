@@ -5,7 +5,7 @@ use crate::auth::api::User;
 use crate::backend::{self, BackendError, Page, PageRequest, segment};
 
 pub async fn users(cx: &Cx, request: PageRequest) -> Result<Page<User>, BackendError> {
-    backend::json(cx, backend::request(cx, Method::GET, "/users").query(&request)).await
+    backend::page(cx, "/users", &request, &()).await
 }
 
 pub async fn user(cx: &Cx, id: &str) -> Result<User, BackendError> {

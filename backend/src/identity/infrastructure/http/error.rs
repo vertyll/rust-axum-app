@@ -46,12 +46,12 @@ fn identity_problem(err: IdentityError) -> Problem {
     use IdentityError as E;
     match err {
         E::InvalidEmail => Problem::field("email", "users.validators.email.invalid_format"),
-        E::Unauthenticated => unauthorized("auth.errors.authentication_required"),
+        E::Unauthenticated => unauthorized(problem::AUTHENTICATION_REQUIRED),
         E::InvalidToken => unauthorized("auth.errors.invalid_token"),
         E::SignInRejected => unauthorized("auth.errors.sign_in_rejected"),
         E::SessionExpired => unauthorized("auth.errors.session_expired"),
         E::PermissionDenied(permission) => {
-            Problem::new(StatusCode::FORBIDDEN, "auth.errors.permission_denied").with_arg("permission", permission)
+            Problem::new(StatusCode::FORBIDDEN, problem::PERMISSION_DENIED).with_arg("permission", permission)
         }
         E::UserNotFound => Problem::new(StatusCode::NOT_FOUND, "auth.errors.user_not_found"),
         E::InvalidRoleName => Problem::field("name", "roles.validators.name.invalid_format"),

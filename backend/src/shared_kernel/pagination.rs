@@ -31,32 +31,55 @@ impl<K> Cursor<K> {
     }
 }
 
-/// Which part of a list to read: from where, and how many items to give,
-/// 1 to [`MAX_PAGE_SIZE`].
+/// Which part of a list to read: from where, how many items to give, 1 to
+/// [`MAX_PAGE_SIZE`], and whether to say how many the whole list holds.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PageRequest<K> {
     from: Cursor<K>,
     limit: u32,
+    counted: bool,
 }
 
 impl<K: Clone> PageRequest<K> {
     pub fn new(from: Cursor<K>, limit: u32) -> Result<Self, InvalidPageSize> {
         if (1..=MAX_PAGE_SIZE).contains(&limit) {
-            Ok(Self { from, limit })
+            Ok(Self {
+                from,
+                limit,
+                counted: false,
+            })
         } else {
             Err(InvalidPageSize)
         }
     }
 
-    /// Reads the page of a list that holds `total` items.
+    /// Asks for the number of all the items too, which takes reading the
+    /// whole list.
+    #[must_use]
+    pub fn counted(self, counted: bool) -> Self {
+        Self { counted, ..self }
+    }
+
+    /// Reads the page of a list that holds `total` items, awaited only when
+    /// it is asked for or the last page is looked for.
     ///
     /// `fetch` gives the items nearest to a place, so many at the most, in
     /// the order of the list; `key_of` is what the list is sorted by.
-    pub async fn read<T, E, F, Fut>(self, total: u64, key_of: impl Fn(&T) -> K, fetch: F) -> Result<PageResult<T, K>, E>
+    pub async fn read<T, E, F, Fut>(
+        self,
+        total: impl Future<Output = Result<u64, E>>,
+        key_of: impl Fn(&T) -> K,
+        fetch: F,
+    ) -> Result<PageResult<T, K>, E>
     where
         F: Fn(Cursor<K>, usize) -> Fut,
         Fut: Future<Output = Result<Vec<T>, E>>,
     {
+        let total = if self.counted || matches!(self.from, Cursor::Last) {
+            Some(total.await?)
+        } else {
+            None
+        };
         let items = fetch(self.from.clone(), self.fetched(total)).await?;
         if self.is_filled_from_the_start(&items) {
             let first = self.first();
@@ -77,7 +100,7 @@ impl<K: Clone> PageRequest<K> {
         compare: impl Fn(&K, &K) -> Ordering,
     ) -> PageResult<T, K> {
         items.sort_by(|one, other| compare(&key_of(one), &key_of(other)));
-        let total = items.len() as u64;
+        let total = Some(items.len() as u64);
         let reach = |from: &Cursor<K>, limit: usize| match from {
             Cursor::First => 0..limit.min(items.len()),
             Cursor::Last => items.len().saturating_sub(limit)..items.len(),
@@ -104,16 +127,17 @@ impl<K: Clone> PageRequest<K> {
 
     /// How many items the page shows. The last one holds as many as remain
     /// after the pages before it, so that the number of pages is right.
-    fn shown(&self, total: u64) -> usize {
-        let remainder = u32::try_from(total % u64::from(self.limit)).expect("a remainder is below the limit");
-        match self.from {
-            Cursor::Last if remainder > 0 => remainder as usize,
-            _ => self.limit as usize,
-        }
+    fn shown(&self, total: Option<u64>) -> usize {
+        let limit = u64::from(self.limit);
+        let shown = match (&self.from, total) {
+            (Cursor::Last, Some(total)) if total % limit > 0 => total % limit,
+            _ => limit,
+        };
+        usize::try_from(shown).expect("a page is small")
     }
 
     /// One more than the page shows, which says whether the list goes on.
-    fn fetched(&self, total: u64) -> usize {
+    fn fetched(&self, total: Option<u64>) -> usize {
         self.shown(total) + 1
     }
 
@@ -127,10 +151,11 @@ impl<K: Clone> PageRequest<K> {
         Self {
             from: Cursor::First,
             limit: self.limit,
+            counted: self.counted,
         }
     }
 
-    fn page<T>(self, mut items: Vec<T>, total: u64, key_of: impl Fn(&T) -> K) -> PageResult<T, K> {
+    fn page<T>(self, mut items: Vec<T>, total: Option<u64>, key_of: impl Fn(&T) -> K) -> PageResult<T, K> {
         let shown = self.shown(total);
         let more = items.len() > shown;
         if more && self.from.is_backward() {
@@ -149,7 +174,7 @@ impl<K: Clone> PageRequest<K> {
         };
         PageResult {
             items,
-            total,
+            total: total.filter(|_| self.counted),
             from: self.from,
             prev,
             next,
@@ -157,12 +182,12 @@ impl<K: Clone> PageRequest<K> {
     }
 }
 
-/// One page of a list, how many items the whole holds, and where the pages
+/// One page of a list, how many items the whole holds if that was asked for, and where the pages
 /// around it start: none before the first page and none after the last.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PageResult<T, K> {
     pub items: Vec<T>,
-    pub total: u64,
+    pub total: Option<u64>,
     pub from: Cursor<K>,
     pub prev: Option<Cursor<K>>,
     pub next: Option<Cursor<K>>,
@@ -170,11 +195,14 @@ pub struct PageResult<T, K> {
 
 #[cfg(test)]
 mod tests {
+    use std::cell::Cell;
+
     use super::{Cursor, InvalidPageSize, PageRequest, PageResult};
 
     fn page(items: &[i32], from: Cursor<i32>) -> PageResult<i32, i32> {
         PageRequest::new(from, 3)
             .unwrap()
+            .counted(true)
             .slice(items.to_vec(), |item| *item, Ord::cmp)
     }
 
@@ -192,7 +220,7 @@ mod tests {
         let second = page(&list, first.next.clone().unwrap());
         let third = page(&list, second.next.clone().unwrap());
 
-        assert_eq!((first.items.as_slice(), first.total), ([1, 2, 3].as_slice(), 7));
+        assert_eq!((first.items.as_slice(), first.total), ([1, 2, 3].as_slice(), Some(7)));
         assert_eq!(first.prev, None);
         assert_eq!(second.items, [4, 5, 6]);
         assert_eq!((third.items.as_slice(), &third.next), ([7].as_slice(), &None));
@@ -245,8 +273,9 @@ mod tests {
         ] {
             let read = PageRequest::new(from.clone(), 3)
                 .unwrap()
+                .counted(true)
                 .read(
-                    7,
+                    async { Ok(7) },
                     |item| *item,
                     async |from, limit| {
                         let mut found: Vec<i32> = list
@@ -269,5 +298,28 @@ mod tests {
                 .unwrap();
             assert_eq!(read, page(&list, from));
         }
+    }
+
+    #[tokio::test]
+    async fn the_items_are_counted_only_when_asked_or_for_the_last_page() {
+        let counts = Cell::new(0);
+        let read = async |from| {
+            let count = async {
+                counts.set(counts.get() + 1);
+                Ok::<_, InvalidPageSize>(7)
+            };
+            PageRequest::new(from, 3)
+                .unwrap()
+                .read(
+                    count,
+                    |item| *item,
+                    async |_, limit| Ok((1..=7).rev().take(limit).collect()),
+                )
+                .await
+                .unwrap()
+        };
+
+        assert_eq!((read(Cursor::First).await.total, counts.get()), (None, 0));
+        assert_eq!((read(Cursor::Last).await.total, counts.get()), (None, 1));
     }
 }

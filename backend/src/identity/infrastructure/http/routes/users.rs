@@ -57,7 +57,10 @@ async fn my_permissions(Auth(caller): Auth) -> Json<GrantsResponse> {
     path = "/",
     tag = "Users",
     summary = "Get the users by pages",
-    params(PageQuery),
+    params(
+        PageQuery,
+        ("Prefer" = Option<String>, Header, description = "With return=total-count the page says how many entries the list has."),
+    ),
     security(("bearerAuth" = ["USERS_VIEW"])),
     responses((status = 200, description = "A page of the users.", body = PageResponse<UserResponse>)),
 )]
@@ -65,8 +68,8 @@ async fn list_users<P: IdentityPorts>(
     State(identity): Identity<P>,
     Permitted(_caller, _): Permitted<UsersView>,
     list: PagedList<i64>,
-) -> Result<Json<PageResponse<UserResponse>>, ApiError> {
-    Ok(Json(list.answer(identity.list_users(list.page()).await?)))
+) -> Result<PageResponse<UserResponse>, ApiError> {
+    Ok(list.answer(identity.list_users(list.page()).await?))
 }
 
 #[utoipa::path(

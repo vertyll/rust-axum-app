@@ -145,9 +145,13 @@ impl UserRepository for ToastyUserRepository {
     }
 
     async fn page(&self, request: PageRequest<i64>) -> Result<PageResult<User, i64>, IdentityError> {
-        let mut db = self.db.clone();
-
-        let total = UserRecord::all().count().exec(&mut db).await.map_err(persistence)?;
+        let total = async {
+            UserRecord::all()
+                .count()
+                .exec(&mut self.db.clone())
+                .await
+                .map_err(persistence)
+        };
         request
             .read(
                 total,
